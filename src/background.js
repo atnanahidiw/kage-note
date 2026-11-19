@@ -1,4 +1,4 @@
-importScripts('workspace-files.js');
+importScripts('workspace-files.js', 'vendor/jsdiff.js', 'line-diff.js');
 
 const defaults = {side:'right',verticalPosition:'top',width:360,zones:['middle-right'],hover:200,hide:600,chord:['k','n'],depth:18,length:128,retention:100,historyHours:0,historyMinutes:5,theme:'system'};
 const starterNote = [
@@ -34,12 +34,8 @@ function db(){return new Promise((resolve,reject)=>{const r=indexedDB.open('kage
 async function directory(){const d=await db();const h=await new Promise((resolve,reject)=>{const r=d.transaction('handles').objectStore('handles').get('directory');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});if(!h||await h.queryPermission({mode:'readwrite'})!=='granted')throw Error('Choose or reconnect the folder in Options.');return h;}
 async function read(d,n,fallback){try{return await (await (await d.getFileHandle(n)).getFile()).text();}catch(e){if(e.name==='NotFoundError'&&fallback!==undefined)return fallback;throw e;}}
 async function write(d,n,v){const w=await (await d.getFileHandle(n,{create:true})).createWritable();try{await w.write(v);await w.close();}catch(e){await w.abort().catch(()=>{});throw e;}}
-function diff(now,old){const a=now.split('\n'),b=old.split('\n');let start=0,end=0;while(start<a.length&&start<b.length&&a[start]===b[start])start++;while(end<a.length-start&&end<b.length-start&&a[a.length-1-end]===b[b.length-1-end])end++;return {start,remove:a.length-start-end,insert:b.slice(start,b.length-end)};}
-function applyDiff(content, patch){const lines=content.split('\n');return lines.slice(0,patch.start).concat(patch.insert,lines.slice(patch.start+patch.remove)).join('\n');}
 async function hash(content){const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(content));return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');}
-const metadataSuffix = '.workspace.json';
 const noteFile = stem => `${stem}.md`;
-const metadataFile = stem => stem + metadataSuffix;
 const saveMetadata = (directory, metadata) =>
   write(directory, metadataFile(metadata.stem), JSON.stringify(metadata, null, 2));
 
@@ -142,11 +138,36 @@ async function finishMove(directory, metadata) {
   return target.moving ? finishMove(directory, target) : target;
 }
 
+async function migrateMetadataFilenames(directory, names) {
+  for (const name of names) {
+    if (name.startsWith('.') || !name.endsWith(metadataSuffix)) continue;
+    const raw = await read(directory, name, '');
+    if (!raw) continue;
+    const metadata = JSON.parse(raw);
+    if (!validMetadata(metadata, `.${name}`)) continue;
+
+    const target = metadataFile(metadata.stem);
+    const existing = await read(directory, target, '');
+    if (existing && existing !== raw) {
+      throw Error(`Both “${name}” and “${target}” exist with different metadata. Both files were kept.`);
+    }
+    if (!existing) await write(directory, target, raw);
+    if (await read(directory, target) !== raw || await read(directory, name, '') !== raw) {
+      throw Error('Workspace metadata changed during the rename. The source file was kept.');
+    }
+    await removeIfPresent(directory, name);
+    names.delete(name);
+    names.add(target);
+  }
+}
+
 async function readWorkspaces(directory) {
+  const names = new Set(await namesIn(directory));
+  await migrateMetadataFilenames(directory, names);
   const records = [];
   const empty = [];
-  for await (const name of directory.keys()) {
-    if (!name.endsWith(metadataSuffix)) continue;
+  for (const name of names) {
+    if (!name.startsWith('.') || !name.endsWith(metadataSuffix)) continue;
     const raw = await read(directory, name);
     if (!raw) {
       empty.push(filenameKey(name));
@@ -155,7 +176,7 @@ async function readWorkspaces(directory) {
     const metadata = JSON.parse(raw);
     if (!metadata?.stem && validSpace(metadata?.space) &&
         filenameKey(name) === filenameKey(metadataFile(metadata.space.id))) continue;
-    if (safeStem(metadata?.stem) && isNumberedCopy(name, metadata.stem, metadataSuffix) &&
+    if (safeStem(metadata?.stem) && isNumberedCopy(name, `.${metadata.stem}`, metadataSuffix) &&
         validMetadata(metadata, metadataFile(metadata.stem))) continue;
     if (!validMetadata(metadata, name)) throw Error('Invalid workspace metadata.');
     records.push(metadata);
@@ -249,16 +270,6 @@ function isNumberedCopy(name, stem, suffix) {
   return file.startsWith(prefix) && file.endsWith(suffix) && /^\d+$/.test(number) && Number(number) >= 2;
 }
 
-function mergeIndependentEdits(base, draft, disk) {
-  if (draft === disk) return disk;
-  if (draft === base) return disk;
-  if (disk === base) return draft;
-  const changes = [diff(base, draft), diff(base, disk)].sort((a, b) => a.start - b.start);
-  const [first, second] = changes;
-  if (first.start === second.start || first.start + first.remove > second.start) return null;
-  return applyDiff(applyDiff(base, second), first);
-}
-
 async function fileCopies(directory, workspaces, metadata) {
   const managed = new Set(workspaces.flatMap(({stem}) => [noteFile(stem), metadataFile(stem)]).map(filenameKey));
   const reviews = Array.isArray(metadata.cloudReviews) ? metadata.cloudReviews : [];
@@ -277,12 +288,17 @@ async function fileCopies(directory, workspaces, metadata) {
         }
       }
       files.push({name, kind: 'note', reviewed});
-    } else if (isNumberedCopy(name, metadata.stem, metadataSuffix) ||
-        isNumberedCopy(name, metadata.stem + '.workspace', '.json')) {
+    } else if (isNumberedMetadataCopy(name, metadata.stem)) {
       files.push({name, kind: 'metadata'});
     }
   }
   return files.sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
+}
+
+function isNumberedMetadataCopy(name, stem) {
+  const filename = name.startsWith('.') ? name.slice(1) : name;
+  return isNumberedCopy(filename, stem, metadataSuffix) ||
+    isNumberedCopy(filename, stem + '.workspace', '.json');
 }
 
 async function reviewCopy(directory, workspaces, metadata, name) {

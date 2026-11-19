@@ -107,7 +107,7 @@ $('#restoreBackup').onclick = async () => {
       const id = crypto.randomUUID();
       const space = {...entry.space, id};
       const stem = freeWorkspaceStem(space.title, filenames);
-      filenames.push(`${stem}.md`, `${stem}.workspace.json`);
+      filenames.push(`${stem}.md`, metadataFile(stem));
       const assignId = history => history.map(revision => ({...revision, spaceId: id}));
       const metadata = {
         version: 1, position, stem, space, history: assignId(entry.history),
@@ -117,7 +117,7 @@ $('#restoreBackup').onclick = async () => {
       };
       for (const [filename, content] of [
         [`${stem}.md`, entry.content],
-        [`${stem}.workspace.json`, JSON.stringify(metadata, null, 2)],
+        [metadataFile(stem), JSON.stringify(metadata, null, 2)],
       ]) {
         const file = await folder.getFileHandle(filename, {create: true});
         const stream = await file.createWritable();

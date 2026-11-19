@@ -13,18 +13,12 @@ function validateBackup(data){
     let current = entry.content;
     let revision = s.revision;
     for (const h of entry.history) {
-      const d = h?.diff;
       if (!Number.isSafeInteger(h?.revision) || h.revision < 0 || h.revision >= revision ||
           (h.fromRevision ?? h.revision + 1) !== revision ||
-          typeof h.time !== 'string' || !Number.isFinite(Date.parse(h.time)) ||
-          !d || !Number.isSafeInteger(d.start) || !Number.isSafeInteger(d.remove) ||
-          d.start < 0 || d.remove < 0 || !Array.isArray(d.insert) ||
-          d.insert.some(line => typeof line !== 'string' || line.includes('\n'))) {
+          typeof h.time !== 'string' || !Number.isFinite(Date.parse(h.time))) {
         throw Error('Invalid history or revision chain.');
       }
-      const lines = current.split('\n');
-      if (d.start > lines.length || d.start + d.remove > lines.length) throw Error('History diff is out of bounds.');
-      current = lines.slice(0, d.start).concat(d.insert, lines.slice(d.start + d.remove)).join('\n');
+      current = applyDiff(current, h.diff);
       revision = h.revision;
     }
   }

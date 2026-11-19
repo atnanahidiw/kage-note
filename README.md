@@ -29,7 +29,9 @@ By default, autosaves within five minutes share one history checkpoint. Change t
 KageNote manages ten files for five workspaces. Each workspace has a pair named after its title:
 
 - `Workspace title.md` contains the latest note and can be edited in another app.
-- `Workspace title.workspace.json` contains the title, position, revision metadata, reverse diffs, and any recovery data for an interrupted save.
+- `.Workspace title.workspace.json` contains the title, position, revision metadata, reverse diffs, and any recovery data for an interrupted save. Existing workspace metadata files gain the leading dot the next time KageNote opens the folder.
+
+New history entries store separate line edits computed with Myers diff. KageNote can still restore revisions and backups written with the earlier single-edit format.
 
 Renaming a workspace moves both files. KageNote adjusts characters that cannot be used in filenames and rejects a rename if the destination is already in use. If a folder contains old ID-named files, KageNote leaves them untouched and creates fresh title-named workspaces. When an external edit detaches older diffs and the previous contents are unavailable, KageNote keeps those diffs in the same JSON file.
 

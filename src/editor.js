@@ -272,17 +272,31 @@ function setPreview(show) {
 }
 $('#preview').onclick = () => setPreview($('#render').hidden);
 
-function applyReverseDiff(content, diff) {
-  const lines = content.split('\n');
-  return lines.slice(0, diff.start).concat(diff.insert, lines.slice(diff.start + diff.remove)).join('\n');
-}
-function updateHistoryPreview(){if(selected===null)return;$('#restore').disabled=dirty||selected.content===base;const pos=selected.index;const against=$('#compare').value==='previous'?(historyEntries[pos+1]?applyReverseDiff(selected.content,historyEntries[pos+1].diff):undefined):historyCurrent;const a=(against??selected.content).split('\n'),b=selected.content.split('\n');let start=0,end=0;while(start<a.length&&start<b.length&&a[start]===b[start])start++;while(end<a.length-start&&end<b.length-start&&a[a.length-1-end]===b[b.length-1-end])end++;const removed=a.slice(start,a.length-end),added=b.slice(start,b.length-end);const changes=$('#changes');changes.replaceChildren();
-  for(const [kind, lines] of [['Removed',removed],['Added',added]]) for(const line of lines){
-    const row=document.createElement('div');row.className=kind.toLowerCase();
-    row.textContent=kind+': '+line;changes.append(row);
+function updateHistoryDiff() {
+  if (selected === null) return;
+  const changes = $('#changes');
+  const previous = $('#compare').value === 'previous';
+  const older = historyEntries[selected.index + 1];
+  if (previous && !older) {
+    changes.textContent = 'No earlier revision retained.';
+    return;
   }
-  if(!changes.childNodes.length)changes.textContent=against===undefined?'No earlier revision retained.':'No changes';const rendered=$('#historyMarkdown').checked;$('#old').hidden=rendered;$('#oldMarkdown').hidden=!rendered;$('#old').textContent=selected.content;if(rendered)markdown(selected.content,$('#oldMarkdown'));}
-$('#compare').onchange=updateHistoryPreview;$('#historyMarkdown').onchange=updateHistoryPreview;
+  const before = previous ? applyDiff(selected.content, older.diff) : selected.content;
+  const after = previous ? selected.content : historyCurrent;
+  renderHistoryDiff(changes, before, after);
+}
+
+function updateHistoryPreview() {
+  if (selected === null) return;
+  const rendered = $('#historyMarkdown').checked;
+  $('#old').hidden = rendered;
+  $('#oldMarkdown').hidden = !rendered;
+  $('#old').textContent = selected.content;
+  if (rendered) markdown(selected.content, $('#oldMarkdown'));
+  else $('#oldMarkdown').replaceChildren();
+}
+$('#compare').onchange = updateHistoryDiff;
+$('#historyMarkdown').onchange = updateHistoryPreview;
 $('#history').onclick = async () => {
   $('#menuDialog').close();
   const id = spaces[current]?.id;
@@ -298,11 +312,16 @@ $('#history').onclick = async () => {
     $('#changes').textContent = '';
     for (const [index, entry] of historyEntries.entries()) {
       const button = document.createElement('button');
-      button.textContent = `Revision ${entry.revision} · ${new Date(entry.time).toLocaleString()} · ${entry.diff.insert.length} removed, ${entry.diff.remove} added`;
+      const edits = diffEdits(entry.diff);
+      const summary = edits.length === 1 ? `Change at line ${edits[0].start + 1}`
+        : edits.length ? `${edits.length} changed regions` : 'No line changes';
+      button.textContent = `Revision ${entry.revision} · ${new Date(entry.time).toLocaleString()} · ${summary}`;
       button.onclick = () => {
         let content = historyCurrent;
-        for (let i = 0; i <= index; i++) content = applyReverseDiff(content, historyEntries[i].diff);
+        for (let i = 0; i <= index; i++) content = applyDiff(content, historyEntries[i].diff);
         selected = {content, index, spaceId: id, revision: view.space.revision};
+        $('#restore').disabled = dirty || selected.content === base;
+        updateHistoryDiff();
         updateHistoryPreview();
       };
       revisions.append(button);

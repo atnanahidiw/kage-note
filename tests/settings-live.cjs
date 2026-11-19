@@ -33,7 +33,7 @@ test('saves independent settings changes and sends the latest layout to open tab
     action: {onClicked: {addListener() {}}},
     commands: {onCommand: {addListener() {}}},
   };
-  vm.runInNewContext(readFileSync('src/background.js', 'utf8').replace("importScripts('workspace-files.js');", () => readFileSync('src/workspace-files.js', 'utf8')), {chrome, console});
+  vm.runInNewContext(readFileSync('src/background.js', 'utf8').replace(/^importScripts\((.*)\);/m, (_, scripts) => [...scripts.matchAll(/'([^']+)'/g)].map(([, file]) => readFileSync('src/' + file, 'utf8')).join('\n;\n')), {chrome, console});
   const sender = {id: chrome.runtime.id, url: extensionURL('src/options.html')};
   function save(name, value) {
     return new Promise(resolve => {

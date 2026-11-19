@@ -1,4 +1,4 @@
-const fs=require('fs'),vm=require('vm'),assert=require('assert'),{webcrypto}=require('crypto');const data=new Map();let written=0;const dir={async *keys(){yield* data.keys()},async getFileHandle(n,o){if(!data.has(n)&&!o?.create){const e=Error();e.name='NotFoundError';throw e}return{async getFile(){return{size:Buffer.byteLength(data.get(n)),lastModified:1,text:async()=>data.get(n),arrayBuffer:async()=>Uint8Array.from(Buffer.from(data.get(n))).buffer}},async createWritable(){return{async write(v){this.v=v},async close(){written++;data.set(n,typeof this.v==='string'?this.v:Buffer.from(this.v).toString())},async abort(){}}}}},async removeEntry(n){data.delete(n)}};const chrome={runtime:{onMessage:{addListener(){}},onInstalled:{addListener(){}}},action:{onClicked:{addListener(){}}},commands:{onCommand:{addListener(){}}},storage:{onChanged:{addListener(){}},local:{get:async()=>({settings:{historyMinutes:0}})}}};const c=vm.createContext({chrome,crypto:webcrypto,TextEncoder});vm.runInContext(fs.readFileSync('src/background.js','utf8').replace("importScripts('workspace-files.js');", () => fs.readFileSync('src/workspace-files.js','utf8')),c);c.dir=dir;vm.runInContext('directory=async()=>dir',c);async function op(m){c.m=m;return vm.runInContext('operate(m)',c)};(async()=>{let list=await op({op:'list'}),id=list[0].id;
+const fs=require('fs'),vm=require('vm'),assert=require('assert'),{webcrypto}=require('crypto');const data=new Map();let written=0;const dir={async *keys(){yield* data.keys()},async getFileHandle(n,o){if(!data.has(n)&&!o?.create){const e=Error();e.name='NotFoundError';throw e}return{async getFile(){return{size:Buffer.byteLength(data.get(n)),lastModified:1,text:async()=>data.get(n),arrayBuffer:async()=>Uint8Array.from(Buffer.from(data.get(n))).buffer}},async createWritable(){return{async write(v){this.v=v},async close(){written++;data.set(n,typeof this.v==='string'?this.v:Buffer.from(this.v).toString())},async abort(){}}}}},async removeEntry(n){data.delete(n)}};const chrome={runtime:{onMessage:{addListener(){}},onInstalled:{addListener(){}}},action:{onClicked:{addListener(){}}},commands:{onCommand:{addListener(){}}},storage:{onChanged:{addListener(){}},local:{get:async()=>({settings:{historyMinutes:0}})}}};const c=vm.createContext({chrome,crypto:webcrypto,TextEncoder});vm.runInContext(fs.readFileSync('src/background.js','utf8').replace(/^importScripts\((.*)\);/m, (_, scripts) => [...scripts.matchAll(/'([^']+)'/g)].map(([, file]) => fs.readFileSync('src/' + file, 'utf8')).join('\n;\n')),c);c.dir=dir;vm.runInContext('directory=async()=>dir',c);async function op(m){c.m=m;return vm.runInContext('operate(m)',c)};(async()=>{let list=await op({op:'list'}),id=list[0].id;
 assert.equal(list.length,5);
 const starter=await op({op:'read',id});
 assert.match(starter.content, /^# Welcome to KageNote/);
@@ -11,7 +11,7 @@ assert.equal(renamed[0].id,id);
 assert.equal(renamed[0].title,'My original note');
 assert.equal(data.get('My original note.md'),starter.content);
 assert(!data.has('Hokage.md'));
-assert(!data.has('Hokage.workspace.json'));
+assert(!data.has('.Hokage.workspace.json'));
 assert.equal(data.size,10);
 await assert.rejects(op({op:'rename',id,title:'Kazekage'}), /already exists/);
 await op({op:'rename',id,title:'my original note'});
@@ -37,7 +37,7 @@ external=await op({op:'read',id});
 assert(external.historyUnavailable);
 after=await op({op:'save',id,content:'new',revision:4});
 assert(after.archived);
-const record=JSON.parse(data.get(stem+'.workspace.json'));
+const record=JSON.parse(data.get('.'+stem+'.workspace.json'));
 assert.equal(record.detachedHistory[0].revision,4);
 assert.equal(record.detachedHistory[0].history.length,4);
 assert.equal(data.size,10);
@@ -56,11 +56,11 @@ assert.equal(backup.spaces[0].detachedHistory.length,1);
 await op({op:'save',id,content:'',revision:7});
 assert.equal((await op({op:'read',id})).content,'');
 
-const oldDefault = JSON.parse(data.get('Mizukage.workspace.json'));
+const oldDefault = JSON.parse(data.get('.Mizukage.workspace.json'));
 oldDefault.stem = oldDefault.space.title = 'KageNote 3';
-data.delete('Mizukage.workspace.json');
+data.delete('.Mizukage.workspace.json');
 data.delete('Mizukage.md');
-data.set('KageNote 3.workspace.json',JSON.stringify(oldDefault));
+data.set('.KageNote 3.workspace.json',JSON.stringify(oldDefault));
 data.set('KageNote 3.md','Old default workspace note');
 const updatedDefaults=await op({op:'list'});
 assert.equal(updatedDefaults[0].title,'my original note');
@@ -73,7 +73,7 @@ data.clear();
 const legacySpace={id:'untouched',title:'Old workspace',revision:0};
 data.set('kagenote.json',JSON.stringify({version:1,spaces:[legacySpace]}));
 data.set('untouched.md','Original note');
-data.set('untouched.workspace.json',JSON.stringify({
+data.set('.untouched.workspace.json',JSON.stringify({
   version:1,position:0,space:legacySpace,history:[],detachedHistory:[],
 }));
 const oldFiles=new Map(data);
@@ -118,28 +118,36 @@ console.log('Timed history grouping, stale save detection, restore checkpoints, 
 // iCloud can sync a different head with the same revision number.
 data.clear();
 const cloudId=(await op({op:'list'}))[0].id;
-const common='# Title\nLocal line\n\nCloud line';
+const common='# Title\nLocal line\n\nCloud line\n\nLast line';
 await op({op:'save',id:cloudId,content:common,revision:0});
-const cloudText='# Title\nLocal line\n\nCloud replacement';
+const cloudText='# Title\nLocal line\n\nCloud replacement\n\nLast line';
 data.set('Hokage.md',cloudText);
-const synced=JSON.parse(data.get('Hokage.workspace.json'));
+const synced=JSON.parse(data.get('.Hokage.workspace.json'));
 c.syncedText=cloudText;
 synced.space.headHash=await vm.runInContext('hash(syncedText)',c);
-data.set('Hokage.workspace.json',JSON.stringify(synced));
+data.set('.Hokage.workspace.json',JSON.stringify(synced));
 const overlapping=await op({op:'save', id:cloudId, revision:1, expectedContent:common,
-  content:'# Title\nLocal line\n\nDifferent replacement'});
+  content:'# Title\nLocal line\n\nDifferent replacement\n\nLast line'});
 assert(overlapping.conflict);
 assert.equal(data.get('Hokage.md'),cloudText);
 const independent=await op({op:'save', id:cloudId, revision:1, expectedContent:common,
-  content:'# Title\nLocal replacement\n\nCloud line'});
-assert.equal(independent.mergedContent,'# Title\nLocal replacement\n\nCloud replacement');
+  content:'# Title\nLocal replacement\n\nCloud line\n\nLocal ending'});
+assert.equal(independent.mergedContent,'# Title\nLocal replacement\n\nCloud replacement\n\nLocal ending');
+const multiHunkHistory=(await op({op:'read',id:cloudId})).history;
+assert.equal(multiHunkHistory[0].diff.length,2);
+const multiHunkBackup=(await op({op:'backup',id:cloudId})).spaces[0];
+c.savedBackup={...c.savedBackup,spaces:[structuredClone(multiHunkBackup)]};
+assert(vm.runInContext('validateBackup(savedBackup)',c));
+c.savedBackup.spaces[0].history[0].diff.reverse();
+assert.throws(()=>vm.runInContext('validateBackup(savedBackup)',c),/Invalid or out-of-bounds history diff/);
 
 data.set('Hokage 2.md','iCloud copy');
-data.set('Hokage 2.workspace.json',data.get('Hokage.workspace.json'));
-data.set('Hokage.workspace 2.json',data.get('Hokage.workspace.json'));
+data.set('.Hokage 2.workspace.json',data.get('.Hokage.workspace.json'));
+data.set('.Hokage.workspace 2.json',data.get('.Hokage.workspace.json'));
+data.set('Hokage 3.workspace.json',data.get('.Hokage.workspace.json'));
 data.set('Unrelated 2.md','unrelated');
 const copies=await op({op:'file-conflicts',id:cloudId});
-assert.deepEqual(copies.map(file=>file.kind).sort().join(','),'metadata,metadata,note');
+assert.deepEqual(copies.map(file=>file.kind).sort().join(','),'metadata,metadata,metadata,note');
 assert((await op({op:'read',id:cloudId,includeHistory:false})).hasFileConflicts);
 const review=await op({op:'review-file-conflict',id:cloudId,name:'Hokage 2.md'});
 const resolution={op:'resolve-file-conflict',id:cloudId,name:review.copy.name,
@@ -151,7 +159,8 @@ data.set('Hokage 2.md','iCloud copy');
 await op(resolution);
 assert.equal(data.get('Hokage.md'),'iCloud copy');
 assert.equal(data.get('Hokage 2.md'),'iCloud copy');
-assert(data.has('Hokage 2.workspace.json'));
+assert(data.has('.Hokage 2.workspace.json'));
+assert(data.has('Hokage 3.workspace.json'));
 const afterReview=await op({op:'file-conflicts',id:cloudId});
 assert(afterReview.find(file=>file.name==='Hokage 2.md').reviewed);
 const cloudRevision=await op({op:'read',id:cloudId});

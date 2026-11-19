@@ -5,6 +5,14 @@ article pre,article table{max-width:100%;overflow:auto}article pre{padding:12px;
 button:disabled { cursor: default; }
 #changes .added { background: color-mix(in srgb, #24a060 23%, Canvas); }
 #changes .removed { background: color-mix(in srgb, #e45151 23%, Canvas); }
+#changes > span {
+  display: block;
+  padding-inline: 6px;
+  tab-size: 4;
+}
+#changes .hunk {
+  background: color-mix(in srgb, Highlight 14%, Canvas);
+}
 article pre { white-space: pre; overflow-wrap: normal; }
 article { overflow-wrap: anywhere; }
 dialog label { display: block; }
