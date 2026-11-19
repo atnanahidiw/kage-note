@@ -1,22 +1,15 @@
-:root{color-scheme:light dark;font:14px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:Canvas;color:CanvasText}main{max-width:760px;margin:auto;padding:24px}section{margin:24px 0;padding:20px;border:1px solid #8886;border-radius:12px}label{display:inline-block;margin:6px}button,input,select,textarea{font:inherit}button{cursor:pointer;padding:6px 9px;border:1px solid #8886;border-radius:6px;background:Canvas;color:CanvasText}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #6b8cff;outline-offset:2px}.editor{height:100vh;display:flex;flex-direction:column}header{display:flex;gap:5px;align-items:center;padding:9px;border-bottom:1px solid #8885}#status{margin:6px 10px;font-size:12px;color:GrayText}textarea{flex:1;width:100%;resize:none;border:0;outline:0;padding:14px;line-height:1.6;background:Canvas;color:CanvasText}article{padding:16px;overflow:auto;line-height:1.6}dialog{max-width:90vw;max-height:85vh;overflow:auto;border:1px solid #888;border-radius:10px}#revisions{display:flex;flex-direction:column;gap:4px}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+:root{color-scheme:light dark;font:14px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:Canvas;color:CanvasText}main{max-width:760px;margin:auto;padding:24px}section{margin:24px 0;padding:20px;border:1px solid #8886;border-radius:12px}label{display:inline-block;margin:6px}button,input,select,textarea{font:inherit}button{cursor:pointer;padding:6px 9px;border:1px solid #8886;border-radius:6px;background:Canvas;color:CanvasText}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #6b8cff;outline-offset:2px}.editor{height:100vh;display:flex;flex-direction:column}header{display:flex;gap:5px;align-items:center;padding:9px;border-bottom:1px solid #8885}#status{margin:6px 10px;font-size:12px;color:GrayText}textarea{flex:1;width:100%;resize:none;border:0;outline:0;padding:14px;line-height:1.6;background:Canvas;color:CanvasText}article{padding:16px;overflow:auto;line-height:1.6}dialog{max-width:90vw;max-height:85vh;overflow:auto;border:1px solid #888;border-radius:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere}
 article pre,article table{max-width:100%;overflow:auto}article pre{padding:12px;background:#8882;border-radius:6px}article table{display:block;border-collapse:collapse}article th,article td{border:1px solid #8888;padding:6px}article blockquote{border-left:3px solid #888;padding-left:12px;margin-left:0}article img{max-width:100%}article a{color:#557be0}
 
 [hidden] { display: none !important; }
 button:disabled { cursor: default; }
-#changes .added { background: color-mix(in srgb, #24a060 23%, Canvas); }
-#changes .removed { background: color-mix(in srgb, #e45151 23%, Canvas); }
 #changes > span {
   display: block;
   padding-inline: 6px;
   tab-size: 4;
 }
-#changes .hunk {
-  background: color-mix(in srgb, Highlight 14%, Canvas);
-}
 article pre { white-space: pre; overflow-wrap: normal; }
 article { overflow-wrap: anywhere; }
-dialog label { display: block; }
-dialog textarea { border: 1px solid GrayText; }
 
 @font-face {
   font-family: "Source Serif 4";
@@ -34,7 +27,7 @@ dialog textarea { border: 1px solid GrayText; }
   font-display: swap;
 }
 
-/* The iframe blurs the webpage behind this translucent layer. */
+/* The host page blurs the webpage behind this translucent layer. */
 .editor {
   --note-font: "Source Serif 4", Georgia, serif;
   --note-size: 14px;
@@ -84,7 +77,7 @@ dialog textarea { border: 1px solid GrayText; }
   );
 }
 
-.embedded-note.dialog-viewport .editor {
+.embedded-note .editor {
   position: fixed;
   left: var(--panel-left);
   right: var(--panel-right);
@@ -95,6 +88,10 @@ dialog textarea { border: 1px solid GrayText; }
   border-radius: 5px;
 }
 
+.embedded-note:not(.panel-positioned) .editor {
+  visibility: hidden;
+}
+
 .editor .note-toolbar {
   flex: 0 0 auto;
   gap: 8px;
@@ -102,7 +99,8 @@ dialog textarea { border: 1px solid GrayText; }
   border: 0;
 }
 
-.editor #space {
+.editor :is(#space, #spaceName) {
+  flex: 1 1 0;
   min-width: 0;
   margin-right: auto;
   padding: 5px 3px;
@@ -115,6 +113,13 @@ dialog textarea { border: 1px solid GrayText; }
   font-size: 1.15em;
   font-weight: 700;
   letter-spacing: -.035em;
+}
+
+.editor #spaceName {
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 3px;
 }
 
 .editor .toolbar-actions {
@@ -158,21 +163,11 @@ dialog textarea { border: 1px solid GrayText; }
 }
 
 .editor .toolbar-actions button {
-  width: clamp(26px, 9vw, 32px);
+  width: clamp(26px, calc(min(var(--panel-width, 100vw), 100vw) * .09), 32px);
   height: 31px;
   padding: 0;
   border-color: transparent;
   background: transparent;
-}
-
-.editor .menu-actions {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-
-.editor .menu-actions button {
-  text-align: left;
 }
 
 .editor .note-footer {
@@ -302,7 +297,7 @@ dialog textarea { border: 1px solid GrayText; }
   color: var(--muted);
 }
 
-.editor :is(#render, #oldMarkdown) {
+.editor #render {
   padding-inline-start: 36px;
 }
 
@@ -343,7 +338,7 @@ dialog textarea { border: 1px solid GrayText; }
   transform: rotate(135deg);
 }
 
-.editor :where(dialog h2, pre, code) {
+.editor :where(pre, code) {
   font-size: var(--note-size);
 }
 
@@ -360,10 +355,6 @@ dialog textarea { border: 1px solid GrayText; }
 .editor article h4 { font-size: 1.15em; --heading-tier: 3; }
 .editor article h5 { font-size: 1.07em; --heading-tier: 4; }
 .editor article h6 { font-size: 1em; --heading-tier: 5; }
-
-.editor #oldMarkdown {
-  font-family: var(--note-font);
-}
 
 .editor article > :first-child {
   margin-top: 0;
@@ -409,94 +400,263 @@ dialog textarea { border: 1px solid GrayText; }
   border-color: var(--line);
 }
 
-.editor dialog {
+.editor .material-dialog {
+  --ink: #1d1d1d;
+  --muted: #494949;
+  --paper: #e9e9e9;
+  --accent: #555;
+  --line: #767676;
+  --dialog-field: #fafafa;
+  color-scheme: only light;
   position: fixed;
   inset: 0;
   width: min(var(--dialog-width, 360px), calc(100% - 32px));
   max-width: none;
   max-height: calc(100% - 32px);
   margin: auto;
-  padding: 18px;
+  padding: 0;
+  overflow: hidden;
   color: var(--ink);
   background: var(--paper);
-  border-color: var(--line);
-  border-radius: 4px;
+  border: 0;
+  border-radius: 10px;
   box-shadow: 0 12px 32px #0003;
+  font: 14px/1.45 Roboto, system-ui, sans-serif;
 }
 
-.editor :is(#historyDialog, #conflictDialog) {
-  --dialog-width: 620px;
-}
-
-.editor #fileConflictDialog {
-  --dialog-width: 720px;
-}
-
-.editor #fileConflictDialog label {
-  margin: 8px 0;
-}
-
-.editor .cloud-versions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 10px;
-}
-
-.editor #fileConflictDialog textarea {
-  display: block;
-  margin-top: 4px;
-  padding: 8px;
-  border-color: var(--line);
-  color: var(--ink);
-  background: var(--chip);
-}
-
-.editor .cloud-actions {
+.editor .material-dialog[open] {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 12px;
+  flex-direction: column;
 }
 
-.editor dialog::backdrop {
-  background: #0004;
+.editor .material-dialog::backdrop {
+  background: #00000052;
 }
 
-.editor #renameDialog h2 {
+.editor .dialog-wide {
+  --dialog-width: 680px;
+}
+
+.editor #historyDialog {
+  height: 80vh;
+}
+
+.editor #historyDialog .dialog-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: hidden;
+}
+
+.editor #historyReview {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.editor #historyReview:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.editor .dialog-heading {
+  flex: none;
+  margin: 0;
+  padding: 24px 24px 12px;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 500;
+}
+
+.editor .dialog-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px 24px 12px;
+}
+
+.editor .dialog-body > p {
   margin: 0 0 12px;
-  font-size: 1.35em;
-  line-height: 1.3;
+  color: var(--muted);
 }
 
-.editor #renameDialog label {
-  margin: 0 0 4px;
+.editor .dialog-body > p:empty {
+  margin: 0;
+}
+
+.editor .dialog-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 24px 24px;
+}
+
+.editor .material-dialog button {
+  min-height: 40px;
+  padding: 0 12px;
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 20px;
   font-weight: 600;
 }
 
-.editor #spaceName {
-  display: block;
-  width: 100%;
-  min-height: 32px;
-  padding: 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  color: var(--ink);
-  background: light-dark(#fffcf5, #202020);
+.editor .material-dialog button:not(:disabled):hover {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border-color: var(--line);
 }
 
-.editor .rename-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
-  margin-top: 12px;
-}
-
-.editor .rename-actions button[type="submit"] {
-  border-color: var(--accent);
+.editor .material-dialog .dialog-primary {
+  padding-inline: 18px;
+  color: #fff;
   background: var(--accent);
-  color: var(--paper);
-  font-weight: 650;
+  border-color: var(--accent);
+}
+
+.editor .material-dialog .dialog-primary:not(:disabled):hover {
+  color: #fff;
+  background: color-mix(in srgb, #fff 8%, var(--accent));
+  border-color: var(--accent);
+}
+
+.editor .material-dialog button:disabled {
+  opacity: 1;
+  color: color-mix(in srgb, var(--ink) 38%, transparent);
+  border-color: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.editor .material-dialog .dialog-primary:disabled {
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  border-color: transparent;
+}
+
+.editor .material-dialog :is(button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.editor .menu-actions {
+  display: grid;
+  gap: 2px;
+}
+
+.editor .menu-actions button {
+  min-height: 44px;
+  border-radius: 12px;
+  text-align: start;
+  color: var(--ink);
+}
+
+.editor #revisions {
+  --revision-row-height: 40px;
+  --revision-gap: 4px;
+  display: grid;
+  flex: none;
+  gap: var(--revision-gap);
+  grid-auto-rows: var(--revision-row-height);
+  max-block-size: min(65%, calc(5 * var(--revision-row-height) + 4 * var(--revision-gap) + 8px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+}
+
+.editor #revisions button {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: start;
+}
+
+.editor #revisions button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.editor #revisions:empty {
+  display: none;
+}
+
+.editor .dialog-field {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.editor .dialog-field :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--dialog-field);
+}
+
+.editor .dialog-field textarea {
+  font-family: ui-monospace, monospace;
+}
+
+.editor .dialog-comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 0 12px;
+}
+
+.editor .cloud-actions {
+  padding: 0;
+}
+
+.editor .dialog-back {
+  margin-inline-end: auto;
+}
+
+.editor .material-dialog :is(#changes, #old) {
+  margin: 12px 0 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--dialog-field);
+}
+
+.editor .material-dialog #changes:empty {
+  display: none;
+}
+
+.editor #changes .added { background: color-mix(in srgb, #24a060 23%, var(--dialog-field)); }
+.editor #changes .removed { background: #f9dedc; }
+.editor #changes .hunk { background: #f2f2f2; }
+
+.editor #revisionText {
+  margin-block-start: 4px;
+}
+
+.editor #revisionText summary {
+  width: fit-content;
+  padding: 4px 6px;
+  border-radius: 4px;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.editor .material-dialog #old {
+  margin-block-start: 4px;
+}
+
+.editor #revisionText summary:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+@media (max-height: 430px) {
+  .editor .dialog-heading { padding-block: 14px 8px; }
+  .editor .dialog-actions { padding-bottom: 10px; }
+  .editor .cloud-actions { padding: 0; }
 }
 
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {

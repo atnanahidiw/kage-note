@@ -2,6 +2,7 @@
 <div class="note-surface">
 <header class="note-toolbar">
   <button id="space" type="button" title="Rename workspace">KageNote</button>
+  <input id="spaceName" type="text" aria-label="Workspace title" maxlength="100" hidden>
   <div class="toolbar-actions" role="group" aria-label="Workspace controls">
     <button id="prev" type="button" aria-label="Previous workspace" title="Previous workspace">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
@@ -22,48 +23,89 @@
 <article id="render" aria-label="Markdown preview" hidden></article>
 </div>
 <footer class="note-footer"><p class="status-line" role="status"><span id="status">Loading…</span></p><button id="connectFolder" type="button" hidden>Folder settings</button></footer>
-<dialog id="menuDialog" aria-labelledby="menuTitle">
-  <h2 id="menuTitle">Menu</h2>
-  <div class="menu-actions">
-    <button id="history">History</button>
-    <button id="fileConflicts">iCloud conflicts</button>
-    <button id="export">Export Markdown</button>
-    <button id="backup">Download backup</button>
-    <button id="options">Options</button>
+<dialog id="menuDialog" class="material-dialog" aria-labelledby="menuTitle">
+  <h2 id="menuTitle" class="dialog-heading">Menu</h2>
+  <div class="dialog-body menu-actions">
+    <button id="history" type="button">History</button>
+    <button id="fileConflicts" type="button">iCloud conflicts</button>
+    <button id="options" type="button">Options</button>
   </div>
-  <form method="dialog"><button>Close</button></form>
+  <form class="dialog-actions" method="dialog"><button>Close</button></form>
 </dialog>
-<dialog id="fileConflictDialog" aria-labelledby="fileConflictTitle">
-  <h2 id="fileConflictTitle">iCloud file conflicts</h2>
-  <p>Review numbered copies in this workspace. Saving a resolution updates the main note and keeps the copies on disk.</p>
-  <p id="fileConflictStatus" role="status"></p>
-  <ul id="metadataCopies" hidden></ul>
-  <label id="cloudCopyLabel" hidden>Numbered copy
-    <select id="cloudCopy"></select>
-  </label>
-  <div id="cloudComparison" hidden>
-    <div class="cloud-versions">
-      <label>Current note<textarea id="cloudCurrent" rows="8" readonly></textarea></label>
-      <label>Numbered copy<textarea id="cloudAlternate" rows="8" readonly></textarea></label>
-    </div>
-    <label>Merge result<textarea id="cloudMerged" rows="6"></textarea></label>
-    <div class="cloud-actions">
-      <button id="keepCloudCurrent" type="button">Keep current</button>
-      <button id="useCloudCopy" type="button">Use copy</button>
-      <button id="saveCloudMerge" type="button">Save merge</button>
+
+<dialog id="fileConflictDialog" class="material-dialog dialog-wide" aria-labelledby="fileConflictTitle">
+  <h2 id="fileConflictTitle" class="dialog-heading">iCloud file conflicts</h2>
+  <div class="dialog-body">
+    <p>Review numbered copies in this workspace. Saving a resolution updates the main note and keeps the copies on disk.</p>
+    <p id="fileConflictStatus" role="status"></p>
+    <ul id="metadataCopies" hidden></ul>
+    <label id="cloudCopyLabel" class="dialog-field" hidden>Numbered copy
+      <select id="cloudCopy"></select>
+    </label>
+    <div id="cloudComparison" hidden>
+      <div class="dialog-comparison">
+        <label class="dialog-field">Current note
+          <textarea id="cloudCurrent" rows="8" readonly></textarea>
+        </label>
+        <label class="dialog-field">Numbered copy
+          <textarea id="cloudAlternate" rows="8" readonly></textarea>
+        </label>
+      </div>
+      <label class="dialog-field">Merge result
+        <textarea id="cloudMerged" rows="6"></textarea>
+      </label>
+      <div class="dialog-actions cloud-actions" role="group" aria-label="Resolve iCloud conflict">
+        <button id="keepCloudCurrent" type="button">Keep current</button>
+        <button id="useCloudCopy" type="button">Use copy</button>
+        <button id="saveCloudMerge" class="dialog-primary" type="button">Save merge</button>
+      </div>
     </div>
   </div>
-  <form method="dialog"><button>Close</button></form>
-</dialog>
-<dialog id="renameDialog" aria-labelledby="renameTitle">
-  <form method="dialog">
-    <h2 id="renameTitle">Rename workspace</h2>
-    <label for="spaceName">Workspace title</label>
-    <input id="spaceName" type="text" maxlength="100" required>
-    <div class="rename-actions">
-      <button id="cancelRename" type="button">Cancel</button>
-      <button type="submit" value="rename">Rename</button>
-    </div>
+  <form class="dialog-actions" method="dialog">
+    <button id="backFromFileConflict" class="dialog-back" type="button">Back</button>
+    <button>Close</button>
   </form>
 </dialog>
-<dialog id="conflictDialog" aria-labelledby="conflictTitle"><h2 id="conflictTitle">Conflicting changes</h2><p>Your draft remains in the editor. Compare it with the saved version and choose how to proceed.</p><label>Your draft <textarea id="localDraft" rows="6"></textarea></label><label>Saved version<textarea id="remote" readonly rows="8"></textarea></label><button id="useRemote">Use saved version</button><button id="keepDraft">Use my edited draft</button><button id="cancelConflict">Decide later</button></dialog><dialog id="historyDialog" aria-labelledby="historyTitle"><h2 id="historyTitle">History</h2><div id="revisions"></div><label>Show changes <select id="compare"><option value="current">Selected revision → current note</option><option value="previous">Previous revision → selected revision</option></select></label><pre id="changes" aria-label="Changes"></pre><label><input id="historyMarkdown" type="checkbox"> Render Markdown</label><pre id="old"></pre><article id="oldMarkdown" hidden></article><button id="restore">Restore this version</button><button id="dismiss">Close</button></dialog><script src="vendor/codemirror.js"></script><script src="note-input.js"></script><script src="markdown.js"></script><script src="vendor/jsdiff.js"></script><script src="line-diff.js"></script><script src="history-diff.js"></script><script src="editor.js"></script></body></html>
+
+<dialog id="conflictDialog" class="material-dialog dialog-wide" role="alertdialog"
+  aria-labelledby="conflictTitle" aria-describedby="conflictDescription">
+  <h2 id="conflictTitle" class="dialog-heading">Conflicting changes</h2>
+  <div class="dialog-body">
+    <p id="conflictDescription">Your draft is still in the editor. Compare it with the saved version before choosing which version to use.</p>
+    <div class="dialog-comparison">
+      <label class="dialog-field">Your draft
+        <textarea id="localDraft" rows="8"></textarea>
+      </label>
+      <label class="dialog-field">Saved version
+        <textarea id="remote" rows="8" readonly></textarea>
+      </label>
+    </div>
+  </div>
+  <div class="dialog-actions">
+    <button id="cancelConflict" type="button">Decide later</button>
+    <button id="useRemote" type="button">Use saved version</button>
+    <button id="keepDraft" class="dialog-primary" type="button">Use my edited draft</button>
+  </div>
+</dialog>
+
+<dialog id="historyDialog" class="material-dialog dialog-wide" aria-labelledby="historyTitle">
+  <h2 id="historyTitle" class="dialog-heading">History</h2>
+  <div class="dialog-body">
+    <p id="historyStatus" role="status" hidden></p>
+    <div id="revisions" role="group" aria-label="Saved revisions"></div>
+    <div id="historyReview" role="region" aria-label="Revision comparison" tabindex="0" hidden>
+      <pre id="changes" aria-label="Changes from the selected revision to the current note"></pre>
+      <details id="revisionText">
+        <summary>Revision text</summary>
+        <pre id="old"></pre>
+      </details>
+    </div>
+  </div>
+  <div class="dialog-actions">
+    <button id="backToMenu" class="dialog-back" type="button">Back</button>
+    <button id="dismiss" type="button">Close</button>
+    <button id="restore" class="dialog-primary" type="button">Restore this version</button>
+  </div>
+</dialog>
+
+<script src="vendor/codemirror.js"></script><script src="note-input.js"></script><script src="markdown.js"></script><script src="vendor/jsdiff.js"></script><script src="line-diff.js"></script><script src="history-diff.js"></script><script src="editor.js"></script></body></html>

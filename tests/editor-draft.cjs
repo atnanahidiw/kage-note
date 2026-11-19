@@ -64,12 +64,23 @@ async function verifyDraftAndClose(sessionAvailable) {
   assert.equal(element('#space').disabled, false);
   assert(!element('#text').readOnly);
 
-  element('#space').onclick();
-  assert.equal(element('#spaceName').focused, true);
-  element('#spaceName').value = 'My draft title';
-  const dialog = element('#renameDialog');
-  dialog.returnValue = 'rename';
-  await dialog.close();
+  const titleButton = element('#space');
+  const titleInput = element('#spaceName');
+  titleButton.onclick();
+  assert.equal(titleInput.focused, true);
+  assert.equal(titleInput.hidden, false);
+  assert.equal(titleButton.hidden, true);
+  titleInput.value = 'Discard this title';
+  titleInput.onkeydown({key: 'Escape', preventDefault() {}, stopPropagation() {}});
+  assert.equal(titleInput.hidden, true);
+  assert.equal(titleButton.textContent, 'Hokage');
+
+  titleButton.onclick();
+  titleInput.value = 'My draft title';
+  assert.equal(writes.length, 0);
+  await titleInput.onblur();
+  assert.equal(titleInput.hidden, true);
+  assert.equal(titleButton.hidden, false);
   assert.equal(element('#space').textContent, 'My draft title');
 
   element('#text').value = 'My unsaved draft';

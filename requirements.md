@@ -29,7 +29,7 @@ An auto-hiding Markdown notepad for Chrome: move to a chosen page edge or press 
 1. Hover over the selected trigger zone or press `K+N` while the webpage has focus.
 2. Write in the current space. Changes save automatically, with a visible save status.
 3. Use the top-right `<` and `>` buttons to move between spaces.
-4. Use the preview icon to toggle Markdown. Open the menu icon for **History**, **Export**, **Backup**, or **Options**.
+4. Use the preview icon to toggle Markdown. Open the menu icon for **History**, **iCloud conflicts**, or **Options**.
 5. Move away from a panel opened by hovering, or press `Esc` to hide it. Hiding never clears the note.
 
 ### Trigger positions
@@ -103,9 +103,9 @@ Use `showDirectoryPicker({ mode: "readwrite" })` from a user gesture and retain 
 
 Read note files on opening and refresh them while the panel is active. Before saving, compare the file with the version the editor opened. Merge independent changes with a known common base and ask for a decision when changes overlap. Let users review and resolve numbered iCloud Markdown copies while retaining the original copies on disk. Capture replaced content as a reverse diff so it remains recoverable. Serialize KageNote writes and coordinate history and note updates so interrupted writes can be detected and recovered; do not report success until both are durable.
 
-Show saving and error states. If the folder is unavailable, permission is denied, or a write fails, preserve the unsaved draft for retry or export and do not claim it was saved. The user can change the selected folder in Options; changing folders must not delete the previous files.
+Show saving and error states. If the folder is unavailable, permission is denied, or a write fails, preserve the unsaved draft so the user can retry or copy it and do not claim it was saved. The user can change the selected folder in Options; changing folders must not delete the previous files.
 
-Provide per-space Markdown export and a portable backup of note files, diff history, and settings. Validate imports and preview replacements before applying them.
+Allow users to restore portable backups of note files, diff history, and settings. Validate imports and preview replacements before applying them.
 
 ## History and diff preview
 
@@ -113,10 +113,11 @@ Advance the save revision on each content change for conflict detection. Group a
 
 The History view should provide:
 
-- A newest-first revision list with local date/time and a short change summary.
+- A newest-first revision list with local date/time and a short change summary, with up to five visible rows before scrolling.
 - Added and removed lines, with labels as well as color.
-- The complete selected revision as plain text or rendered Markdown.
-- A comparison against the previous revision or the current note.
+- The complete selected revision as plain text in a collapsed section.
+- A **Back** button that returns to the workspace menu.
+- A comparison from the selected revision to the current note.
 - **Restore this version**, which creates a new revision and preserves the current version in history.
 
 Previewing history is read-only until Restore is chosen. Keep current drafts and editor position when opening or closing history.
@@ -177,7 +178,7 @@ The boxes track manual desktop Chrome verification. Automated checks exercise st
 - [ ] Switching spaces in one tab does not change another tab's selected space or cursor position.
 - [ ] Autosave status reflects completed file writes; worker restarts, permission errors, and failed saves preserve unsaved drafts and expose recovery actions.
 - [ ] Folder selection, restart/reconnection, denied permission, collisions, external edits, and disconnected/full disks preserve unsaved drafts and report failures.
-- [ ] `.md` export and JSON backup/import round-trip content, metadata, and retained history as applicable.
+- [ ] Restoring a JSON backup preserves content, metadata, and retained history.
 - [ ] Diff-only history reconstructs correctly after pruning; preview is read-only and restoration creates a new revision.
 - [ ] Markdown renders the listed syntax; hostile HTML/links stay inert and remote images make no request until approved.
 - [ ] Notes are not readable through the host page DOM; malformed or untrusted messages cannot read or alter notes.

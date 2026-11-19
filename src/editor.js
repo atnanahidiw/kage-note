@@ -1,5 +1,8 @@
 const $=s=>document.querySelector(s),text=createNoteInput($('#text')),status=$('#status');const embedded=parent!==window;document.documentElement.classList.toggle('embedded-note',embedded);let anchor='', visible=!embedded, composing=false, switching=false, closing=false, loadedId=null, draftTitle=null, rememberedId=null;let spaces=[],current=0,revision=0,base='',dirty=false,timer,saving=null,refreshing=false,selected=null,historyCurrent='',historyEntries=[],requestId=0,conflict=null;let contextLost = false;
 let refreshTimer;
+let renaming;
+const titleButton = $('#space');
+const titleInput = $('#spaceName');
 function markContextLost(error) {
   if (!error?.message?.includes('Extension context invalidated')) return;
   contextLost = true;
@@ -36,7 +39,7 @@ function setStatus(text, state = 'neutral') {
 function message(error) {
   if (contextLost) {
     const help = dirty || draftTitle
-      ? 'KageNote was reloaded. Export or copy your unsaved changes before refreshing this tab.'
+      ? 'KageNote was reloaded. Copy your unsaved changes before refreshing this tab.'
       : 'KageNote was reloaded. Refresh this tab to reconnect.';
     setStatus(help, 'alert');
   } else {
@@ -52,7 +55,7 @@ function label() {
   title.title = `Rename ${title.textContent}`;
   $('#prev').disabled = $('#next').disabled = switching || spaces.length < 2;
   $('#preview').disabled = switching;
-  $('#history').disabled = $('#backup').disabled = $('#fileConflicts').disabled = !loadedId || switching;
+  $('#history').disabled = $('#fileConflicts').disabled = !loadedId || switching;
 }
 async function load() {
   if (closing || switching || saving || (dirty && loadedId)) return;
@@ -108,9 +111,9 @@ async function read() {
       else setStatus('Saved', 'success');
     }
     label();
-    if (draftTitle && (!draftTitle.id || draftTitle.id === id)) {
+    if (titleInput.hidden && draftTitle && (!draftTitle.id || draftTitle.id === id)) {
       draftTitle.id = id;
-      await renameSpace(draftTitle);
+      await saveTitle();
     }
     return true;
   } catch (error) {
@@ -194,6 +197,8 @@ async function move(direction) {
   switching = true;
   label();
   try {
+    finishTitleEdit();
+    if (!await saveTitle()) return;
     if (!await save()) return;
     rememberPosition(spaces[current].id);
     const previous = current;
@@ -224,42 +229,69 @@ async function openOptions() {
 }
 $('#options').onclick = openOptions;
 $('#connectFolder').onclick = openOptions;
-$('#cancelRename').onclick = () => $('#renameDialog').close('cancel');
-
-async function renameSpace(draft) {
-  const {id, title} = draft;
-  try {
-    const updated = await rpc('rename', {id, title});
-    const entry = updated.find(space => space.id === id);
-    const local = spaces.find(space => space.id === id);
-    if (entry && local) local.title = entry.title;
-    if (draftTitle === draft) draftTitle = null;
-    label();
-  } catch (error) {
-    message(error);
-    $('#connectFolder').hidden = false;
+async function saveTitle() {
+  if (renaming) return renaming;
+  if (!draftTitle) return true;
+  const {id, title} = draftTitle;
+  if (!id || id !== loadedId) {
+    setStatus('Title kept in this panel. Connect the notes folder to save it.', 'alert');
+    return false;
   }
+  renaming = (async () => {
+    try {
+      const updated = await rpc('rename', {id, title});
+      const entry = updated.find(space => space.id === id);
+      const local = spaces.find(space => space.id === id);
+      if (entry && local) local.title = entry.title;
+      draftTitle = null;
+      label();
+      return true;
+    } catch (error) {
+      message(error);
+      $('#connectFolder').hidden = false;
+      return false;
+    }
+  })();
+  try { return await renaming; }
+  finally { renaming = null; }
 }
 
-$('#space').onclick = () => {
-  if (closing) return;
-  const dialog = $('#renameDialog');
-  const name = $('#spaceName');
-  dialog.returnValue = '';
-  name.value = $('#space').textContent;
-  dialog.showModal();
-  name.focus();
-  name.select();
-  dialog.addEventListener('close', async () => {
-    const title = name.value.trim();
-    if (dialog.returnValue !== 'rename' || !title || title === $('#space').textContent) return;
-    draftTitle = {id: spaces[current]?.id ?? null, title};
+function finishTitleEdit(commit = true) {
+  if (titleInput.hidden) return false;
+  const title = titleInput.value.trim();
+  titleInput.hidden = true;
+  titleButton.hidden = false;
+  if (!commit || !title) return false;
+  const space = spaces[current];
+  if (title === (space?.title ?? 'Hokage')) {
+    draftTitle = null;
     label();
-    if (loadedId && draftTitle.id === loadedId) await renameSpace(draftTitle);
-    else setStatus('Title kept in this panel. Connect the notes folder to save it.', 'alert');
-  }, {once: true});
+    return false;
+  }
+  draftTitle = {id: space?.id ?? null, title};
+  label();
+  return true;
+}
+
+titleButton.onclick = () => {
+  if (closing || switching || renaming) return;
+  titleInput.value = titleButton.textContent;
+  titleInput.hidden = false;
+  titleButton.hidden = true;
+  titleInput.focus();
+  titleInput.select();
 };
-$('#export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text.value],{type:'text/markdown'}));a.download=(spaces[current]?.title||'note').replace(/[^a-z0-9_-]/gi,'_')+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};function renderMarkdown(source) {
+titleInput.onblur = () => {
+  if (finishTitleEdit()) return saveTitle();
+};
+titleInput.onkeydown = event => {
+  if (event.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (finishTitleEdit(event.key === 'Enter')) saveTitle();
+  titleButton.focus();
+};
+function renderMarkdown(source) {
   markdown(source, $('#render'));
 }
 function setPreview(show) {
@@ -272,31 +304,6 @@ function setPreview(show) {
 }
 $('#preview').onclick = () => setPreview($('#render').hidden);
 
-function updateHistoryDiff() {
-  if (selected === null) return;
-  const changes = $('#changes');
-  const previous = $('#compare').value === 'previous';
-  const older = historyEntries[selected.index + 1];
-  if (previous && !older) {
-    changes.textContent = 'No earlier revision retained.';
-    return;
-  }
-  const before = previous ? applyDiff(selected.content, older.diff) : selected.content;
-  const after = previous ? selected.content : historyCurrent;
-  renderHistoryDiff(changes, before, after);
-}
-
-function updateHistoryPreview() {
-  if (selected === null) return;
-  const rendered = $('#historyMarkdown').checked;
-  $('#old').hidden = rendered;
-  $('#oldMarkdown').hidden = !rendered;
-  $('#old').textContent = selected.content;
-  if (rendered) markdown(selected.content, $('#oldMarkdown'));
-  else $('#oldMarkdown').replaceChildren();
-}
-$('#compare').onchange = updateHistoryDiff;
-$('#historyMarkdown').onchange = updateHistoryPreview;
 $('#history').onclick = async () => {
   $('#menuDialog').close();
   const id = spaces[current]?.id;
@@ -307,41 +314,62 @@ $('#history').onclick = async () => {
     historyEntries = view.history;
     const revisions = $('#revisions');
     revisions.replaceChildren();
+    revisions.scrollTop = 0;
+    const review = $('#historyReview');
+    review.hidden = true;
+    const revisionText = $('#revisionText');
+    revisionText.open = false;
+    const historyStatus = $('#historyStatus');
+    historyStatus.textContent = view.historyUnavailable
+      ? 'The previous file contents are unavailable. The next save archives the older diffs.'
+      : historyEntries.length ? '' : 'No revisions saved yet.';
+    historyStatus.hidden = !historyStatus.textContent;
     selected = null;
     $('#restore').disabled = true;
     $('#changes').textContent = '';
     for (const [index, entry] of historyEntries.entries()) {
       const button = document.createElement('button');
       const edits = diffEdits(entry.diff);
-      const summary = edits.length === 1 ? `Change at line ${edits[0].start + 1}`
-        : edits.length ? `${edits.length} changed regions` : 'No line changes';
-      button.textContent = `Revision ${entry.revision} · ${new Date(entry.time).toLocaleString()} · ${summary}`;
+      let summary = '';
+      if (edits.length > 1) summary = ` · ${edits.length} changed regions`;
+      if (!edits.length) summary = ' · No line changes';
+      button.type = 'button';
+      button.textContent = `Revision ${entry.revision} · ${new Date(entry.time).toLocaleString()}${summary}`;
+      button.setAttribute('aria-pressed', 'false');
       button.onclick = () => {
         let content = historyCurrent;
         for (let i = 0; i <= index; i++) content = applyDiff(content, historyEntries[i].diff);
-        selected = {content, index, spaceId: id, revision: view.space.revision};
+        selected = {content, spaceId: id, revision: view.space.revision};
+        revisions.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+        button.setAttribute('aria-pressed', 'true');
         $('#restore').disabled = dirty || selected.content === base;
-        updateHistoryDiff();
-        updateHistoryPreview();
+        renderHistoryDiff($('#changes'), selected.content, historyCurrent);
+        $('#old').textContent = selected.content;
+        review.hidden = false;
+        review.scrollTop = 0;
       };
       revisions.append(button);
     }
-    $('#old').hidden = false;
-    $('#oldMarkdown').hidden = true;
-    $('#old').textContent = view.historyUnavailable
-      ? 'The previous file contents are unavailable. The next save archives the older diffs.' : 'Select a revision.';
+    revisions.firstElementChild?.click();
     if (!document.querySelector('dialog[open]')) $('#historyDialog').showModal();
   } catch (error) {
     message(error);
   }
 };
-$('#historyDialog').addEventListener('close', () => {
+for (const button of document.querySelectorAll('.dialog-back')) {
+  button.onclick = () => {
+    button.closest('dialog').close();
+    $('#menuDialog').showModal();
+  };
+}
+$('#historyDialog').addEventListener('close', event => {
+  if (event.currentTarget.open) return;
   historyEntries = [];
   historyCurrent = '';
   selected = null;
-  for (const id of ['#revisions', '#changes', '#old', '#oldMarkdown']) $(id).replaceChildren();
+  for (const id of ['#revisions', '#changes', '#old']) $(id).replaceChildren();
 });
-$('#restore').onclick=()=>{if(selected===null)return;if(dirty){message('Save or export your draft before restoring a revision.');$('#historyDialog').close();return;}if(selected.spaceId!==spaces[current]?.id||selected.revision!==revision){message('The note changed. Reopen history before restoring.');$('#historyDialog').close();return;}text.value=selected.content;dirty=text.value!==base;$('#historyDialog').close();save(true);};$('#dismiss').onclick=()=>$('#historyDialog').close();chrome.runtime.onMessage.addListener(m=>{if(m.target==='views'&&m.type==='changed'){if(!dirty&&!saving)load();else if(dirty&&m.id===spaces[current]?.id)setStatus('Another view changed this space; your draft is preserved.', 'alert');}});refreshTimer = setInterval(async () => {
+$('#restore').onclick=()=>{if(selected===null)return;if(dirty){message('Save your draft before restoring a revision.');$('#historyDialog').close();return;}if(selected.spaceId!==spaces[current]?.id||selected.revision!==revision){message('The note changed. Reopen history before restoring.');$('#historyDialog').close();return;}text.value=selected.content;dirty=text.value!==base;$('#historyDialog').close();save(true);};$('#dismiss').onclick=()=>$('#historyDialog').close();chrome.runtime.onMessage.addListener(m=>{if(m.target==='views'&&m.type==='changed'){if(!dirty&&!saving)load();else if(dirty&&m.id===spaces[current]?.id)setStatus('Another view changed this space; your draft is preserved.', 'alert');}});refreshTimer = setInterval(async () => {
   if (contextLost || !visible || closing || switching || saving || refreshing || (dirty && loadedId)) return;
   refreshing = true;
   try {
@@ -479,6 +507,7 @@ $('#keepCloudCurrent').onclick = () => resolveFileConflict(fileReview?.content);
 $('#useCloudCopy').onclick = () => resolveFileConflict(fileReview?.copy.content);
 $('#saveCloudMerge').onclick = () => resolveFileConflict($('#cloudMerged').value);
 fileDialog.addEventListener('close', () => {
+  if (fileDialog.open) return;
   fileReviewRequest++;
   fileReview = null;
   $('#cloudCurrent').value = $('#cloudAlternate').value = $('#cloudMerged').value = '';
@@ -491,10 +520,8 @@ async function closePanel() {
   try {
     if (saving) await saving;
     if (!await save()) return;
-    if (draftTitle) {
-      if (draftTitle.id === loadedId && loadedId) await renameSpace(draftTitle);
-      if (draftTitle) return;
-    }
+    finishTitleEdit();
+    if (!await saveTitle()) return;
     rememberPosition(loadedId);
     await optionalViewState({
       state: {
@@ -534,15 +561,15 @@ window.addEventListener('message', event => {
     if (visible && conflict && !document.querySelector('dialog[open]')) $('#conflictDialog').showModal();
     if (opening) initializeView();
     if (visible && event.data.focus && !document.querySelector('dialog[open]')) text.focus();
-  } else if (event.data?.type === 'kagenote-dialog-layout') {
+  } else if (event.data?.type === 'kagenote-panel-layout') {
     const root = document.documentElement;
-    const {active, side, bottom, width} = event.data;
-    root.classList.toggle('dialog-viewport', active === true);
+    const {side, bottom, width} = event.data;
     root.style.setProperty('--panel-width', `${Number.isFinite(width) ? width : 360}px`);
     root.style.setProperty('--panel-left', side === 'left' ? '0' : 'auto');
     root.style.setProperty('--panel-right', side === 'left' ? 'auto' : '0');
     root.style.setProperty('--panel-top', bottom ? 'auto' : '0');
     root.style.setProperty('--panel-bottom', bottom ? '0' : 'auto');
+    root.classList.add('panel-positioned');
   }
 });
 
@@ -559,8 +586,6 @@ if (embedded) {
   }
   parent.postMessage('kagenote-ready', '*');
 }
-
-$('#backup').onclick=async()=>{$('#menuDialog').close();if(!await save())return;try{const data=await rpc('backup',{id:loadedId,base:anchor});const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='kagenote-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}catch(e){message(e);}};
 
 async function refreshTheme() {
   try {

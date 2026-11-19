@@ -7,7 +7,7 @@ KageNote is a Chrome extension for quick Markdown notes. The panel starts hidden
 1. Open `chrome://extensions`, enable **Developer mode**, and select **Load unpacked**. Choose this directory.
 2. Open KageNote’s Options and choose a folder, for example a new folder named KageNote. If the browser later asks you to grant permission again, use **Reconnect folder**.
 3. Open a supported webpage. Hover over the middle-right edge, hold **K** and **N** together to toggle the panel, or click the toolbar button. The panel auto-hides after the pointer leaves and the note no longer has focus. To toggle while the note is focused, click the webpage first or press Esc to close. On restricted pages, the toolbar or browser command opens a standalone editor.
-4. Use the arrows to switch between five workspaces. Click the current title to rename it. Notes autosave as you type. Use the eye icon for Markdown preview and the menu icon for history, export, backup, and Options. Restore a backup from Options into an empty folder. This activates the restored folder and applies its settings.
+4. Use the arrows to switch between five workspaces. Click the current title to rename it. Notes autosave as you type. Use the eye icon for Markdown preview and the menu icon for History, iCloud conflicts, and Options. Restore a backup from Options into an empty folder. This activates the restored folder and applies its settings.
 5. For private windows or local files, enable **Allow in incognito** or **Allow access to file URLs** in extension details. Incognito notes persist in the same selected folder as regular notes.
 
 When updating an unpacked extension, keep using the same installed extension and folder rather than removing and reinstalling it. KageNote remembers the selected notes folder, but the browser controls its permission. If access is lost, choose **Reconnect folder** in Options; if the browser offers **Allow on every visit**, select it to retain access between sessions.
@@ -35,7 +35,7 @@ New history entries store separate line edits computed with Myers diff. KageNote
 
 Renaming a workspace moves both files. KageNote adjusts characters that cannot be used in filenames and rejects a rename if the destination is already in use. If a folder contains old ID-named files, KageNote leaves them untouched and creates fresh title-named workspaces. When an external edit detaches older diffs and the previous contents are unavailable, KageNote keeps those diffs in the same JSON file.
 
-When the panel hides, KageNote unloads the editor. It keeps only the workspace, preview mode, and cursor positions for that tab. The background worker writes changes only when the note differs from the saved file. Unsaved drafts live in the open editor. If a write fails, export the draft from the menu before closing or reloading the tab. After reconnecting the folder, switch workspaces to retry saving the draft.
+When the panel hides, KageNote unloads the editor. It keeps only the workspace, preview mode, and cursor positions for that tab. The background worker writes changes only when the note differs from the saved file. Unsaved drafts live in the open editor. If a write fails, copy the draft before closing or reloading the tab. After reconnecting the folder, switch workspaces to retry saving the draft.
 
 ### iCloud Drive conflicts
 

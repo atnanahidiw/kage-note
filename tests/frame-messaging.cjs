@@ -15,7 +15,11 @@ test('waits for the extension editor before posting to a newly opened frame', as
   const posts = [];
   let systemThemeChanged;
   const systemDark = {matches: false, addEventListener: (_, listener) => { systemThemeChanged = listener; }};
-  const shadow = {append() {}, querySelectorAll: () => []};
+  let backdrop;
+  const shadow = {
+    append(node) { if (node !== frame) backdrop = node; },
+    querySelectorAll: () => [],
+  };
   const context = {
     URL,
     AbortController,
@@ -79,19 +83,20 @@ test('waits for the extension editor before posting to a newly opened frame', as
   frameOrigin = extensionOrigin;
   ready(extensionOrigin);
   assert.equal(frame.style.display, 'block');
-  assert.equal(frame.style.backdropFilter, 'blur(6px) contrast(32%) brightness(160%)');
+  assert.equal(backdrop.style.display, 'block');
+  assert.equal(backdrop.style.backdropFilter, 'blur(6px) contrast(32%) brightness(160%)');
   systemDark.matches = true;
   systemThemeChanged();
-  assert.equal(frame.style.backdropFilter, 'blur(10px) contrast(55%)');
-  assert.equal(frame.style.right, '0');
-  assert.equal(frame.style.top, '0');
+  assert.equal(backdrop.style.backdropFilter, 'blur(10px) contrast(55%)');
+  assert.equal(backdrop.style.right, '0');
+  assert.equal(backdrop.style.top, '0');
   toggle({type: 'settings-changed', settings: {
     zones: [], theme: 'system', side: 'left', verticalPosition: 'bottom', width: 360, chord: ['k', 'n'],
   }}, sender);
-  assert.equal(frame.style.left, '0');
-  assert.equal(frame.style.bottom, '0');
-  assert.equal(frame.style.right, 'auto');
-  assert.equal(frame.style.top, 'auto');
+  assert.equal(backdrop.style.left, '0');
+  assert.equal(backdrop.style.bottom, '0');
+  assert.equal(backdrop.style.right, 'auto');
+  assert.equal(backdrop.style.top, 'auto');
   assert.equal(frame.style.display, 'block');
   const visibility = posts.findLast(post => post.data.type === 'kagenote-visibility');
   assert.equal(visibility.data.visible, true);
@@ -99,24 +104,33 @@ test('waits for the extension editor before posting to a newly opened frame', as
   function dialogState(data, origin = extensionOrigin) {
     listeners.get('message')({origin, source: frame.contentWindow, data});
   }
+  const closedClip = frame.style.clipPath;
+  const backdropStyle = {...backdrop.style};
+  const layout = posts.findLast(post => post.data.type === 'kagenote-panel-layout').data;
+  const postCount = posts.length;
+  assert.equal(layout.side, 'left');
+  assert.equal(layout.bottom, true);
+  assert.match(closedClip, /^inset\(calc\(100% \/ 3\) max\(0px, 100% - 360px\)/);
+  assert.equal(backdrop.style.width, 'min(360px, 100%)');
   dialogState('kagenote-dialog-open', pageOrigin);
-  assert.notEqual(frame.style.width, '100vw');
+  assert.equal(frame.style.clipPath, closedClip);
   dialogState('kagenote-dialog-open');
-  assert.equal(frame.style.width, '100vw');
-  assert.equal(frame.style.height, '100vh');
-  assert.equal(posts.at(-1).data.active, true);
-  assert.equal(posts.at(-1).data.side, 'left');
-  assert.equal(posts.at(-1).data.bottom, true);
+  assert.equal(frame.style.clipPath, 'none');
+  assert.equal(frame.style.width, '100%');
+  assert.equal(frame.style.height, '100%');
+  assert.deepEqual(backdrop.style, backdropStyle);
   dialogState('kagenote-dialog-close');
-  assert.equal(frame.style.width, 'min(360px,100vw)');
-  assert.equal(frame.style.bottom, '0');
-  assert.equal(frame.style.top, 'auto');
-  assert.equal(posts.at(-1).data.active, false);
+  assert.equal(frame.style.clipPath, closedClip);
+  assert.equal(frame.style.width, '100%');
+  assert.equal(frame.style.height, '100%');
+  assert.deepEqual(backdrop.style, backdropStyle);
+  assert.equal(posts.length, postCount, 'dialog changes should not reposition the editor');
   command();
   assert.equal(posts.at(-1).data.type, 'kagenote-request-hide');
   assert(!frame.removed, 'wait for the editor to acknowledge the save before unloading');
   dialogState('kagenote-close');
   assert.equal(frame.removed, true);
+  assert.equal(backdrop.removed, true);
 
   // Reloading the extension can leave page listeners and a live-looking runtime object behind.
   context.chrome.runtime.getURL = () => { throw Error('Extension context invalidated.'); };

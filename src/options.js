@@ -129,7 +129,7 @@ $('#restoreBackup').onclick = async () => {
     await pendingSettings;
     await chrome.storage.local.set({settings: selected.settings});
     await loadPreferences();
-    $('#backupStatus').textContent = 'Backup restored. Reload open KageNote panels after saving or exporting their drafts.';
+    $('#backupStatus').textContent = 'Backup restored. Reload open KageNote panels after saving or copying their drafts.';
     await showFolder();
   } catch (error) {
     $('#backupStatus').textContent = error.message;

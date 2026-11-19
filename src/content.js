@@ -17,7 +17,7 @@
   const listenerOptions = {signal: listeners.signal};
   const captureOptions = {...listenerOptions, capture: true};
   const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
-  let frame, modalBackdrop, frameReady = false, visible = false, modalOpen = false;
+  let frame, panelBackdrop, frameReady = false, visible = false, modalOpen = false;
   let focusOnOpen = false, overFrame = false, previousFocus;
   let hoverTimer, hideTimer;
   const held = new Set();
@@ -42,42 +42,33 @@
     return null;
   }
 
+  function updateFrameClip() {
+    const left = settings.side === 'left';
+    const atBottom = settings.verticalPosition === 'bottom';
+    const sideInset = `max(0px, 100% - ${settings.width}px)`;
+    const verticalInset = 'calc(100% / 3)';
+    // Keep the editor viewport and the blur layer stable while a dialog opens.
+    // Clipping also lets the host page receive pointer events outside the closed panel.
+    frame.style.clipPath = modalOpen ? 'none' :
+      `inset(${atBottom ? verticalInset : '0'} ${left ? sideInset : '0'} ${atBottom ? '0' : verticalInset} ${left ? '0' : sideInset} round 5px)`;
+  }
+
   function updateLayout() {
     if (!frame) return;
-    frame.style.left = settings.side === 'left' ? '0' : 'auto';
-    frame.style.right = settings.side === 'right' ? '0' : 'auto';
+    const left = settings.side === 'left';
     const atBottom = settings.verticalPosition === 'bottom';
-    frame.style.top = atBottom ? 'auto' : '0';
-    frame.style.bottom = atBottom ? '0' : 'auto';
-    frame.style.width = `min(${settings.width}px,100vw)`;
+    updateFrameClip();
     frame.style.colorScheme = settings.theme === 'system' ? 'light dark' : settings.theme;
     const dark = settings.theme === 'dark' || (settings.theme === 'system' && systemDark.matches);
-    frame.style.backdropFilter = dark ? 'blur(10px) contrast(55%)' : 'blur(6px) contrast(32%) brightness(160%)';
-    frame.style.borderRadius = '5px';
-    frame.style.height = 'calc(100vh * 2 / 3)';
-    frame.style.boxShadow = '0 8px 26px #0003';
-    if (modalOpen) {
-      if (!modalBackdrop) {
-        modalBackdrop = document.createElement('div');
-        modalBackdrop.style.cssText = 'position:fixed;pointer-events:none';
-        shadow.append(modalBackdrop);
-      }
-      modalBackdrop.style.display = 'block';
-      for (const property of ['left', 'right', 'top', 'bottom', 'width', 'height', 'backdropFilter', 'borderRadius', 'boxShadow']) {
-        modalBackdrop.style[property] = frame.style[property];
-      }
-      // A native dialog can only occupy the viewport of its own document.
-      Object.assign(frame.style, {
-        left: '0', right: '0', top: '0', bottom: '0',
-        width: '100vw', height: '100vh',
-        backdropFilter: 'none', borderRadius: '0', boxShadow: 'none',
-      });
-    } else if (modalBackdrop) {
-      modalBackdrop.style.display = 'none';
-    }
+    Object.assign(panelBackdrop.style, {
+      left: left ? '0' : 'auto', right: left ? 'auto' : '0',
+      top: atBottom ? 'auto' : '0', bottom: atBottom ? '0' : 'auto',
+      width: `min(${settings.width}px, 100%)`, height: 'calc(100% * 2 / 3)',
+      backdropFilter: dark ? 'blur(10px) contrast(55%)' : 'blur(6px) contrast(32%) brightness(160%)',
+    });
     if (frameReady) {
       frame.contentWindow.postMessage({
-        type: 'kagenote-dialog-layout', active: modalOpen,
+        type: 'kagenote-panel-layout',
         side: settings.side, bottom: atBottom, width: settings.width,
       }, origin);
     }
@@ -95,10 +86,14 @@
     if (visible) return true;
     if (!visible) previousFocus = document.activeElement;
     if (!frame) {
+      panelBackdrop = document.createElement('div');
+      panelBackdrop.style.cssText = 'position:absolute;pointer-events:none;display:none;border-radius:5px;box-shadow:0 8px 26px #0003';
+      shadow.append(panelBackdrop);
       frame = document.createElement('iframe');
       frame.title = 'KageNote';
       Object.assign(frame.style, {
-        position: 'fixed', zIndex: '1', border: '0', pointerEvents: 'auto',
+        position: 'absolute', inset: '0', width: '100%', height: '100%', zIndex: '1',
+        border: '0', pointerEvents: 'auto',
         colorScheme: 'light dark', background: 'transparent',
       });
       frame.src = url;
@@ -213,8 +208,8 @@
     frameReady = false;
     frame?.remove();
     frame = undefined;
-    modalBackdrop?.remove();
-    modalBackdrop = undefined;
+    panelBackdrop?.remove();
+    panelBackdrop = undefined;
     if (restoreFocus && previousFocus?.isConnected) previousFocus.focus({preventScroll: true});
     previousFocus = undefined;
   }
@@ -223,12 +218,13 @@
     if (!frame || event.source !== frame.contentWindow || event.origin !== origin) return;
     if (event.data === 'kagenote-ready') {
       frameReady = true;
-      if (visible) frame.style.display = 'block';
+      updateLayout();
+      if (visible) frame.style.display = panelBackdrop.style.display = 'block';
       notifyVisibility();
     } else if (visible && frameReady && (event.data === 'kagenote-dialog-open' || event.data === 'kagenote-dialog-close')) {
       modalOpen = event.data === 'kagenote-dialog-open';
       clearTimeout(hideTimer);
-      updateLayout();
+      updateFrameClip();
     } else if (visible && frameReady && event.data === 'kagenote-close') {
       hideFrame();
     }
