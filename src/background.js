@@ -1,0 +1,543 @@
+importScripts('workspace-files.js');
+
+const defaults = {side:'right',verticalPosition:'top',width:360,zones:['middle-right'],hover:200,hide:600,chord:['k','n'],depth:18,length:128,retention:100,historyHours:0,historyMinutes:5,theme:'system'};
+const starterNote = [
+  '# Welcome to KageNote',
+  '',
+  'Use this space for **quick notes**, ideas, and things to come back to.',
+  'Click the eye icon to preview this Markdown. You can edit or clear this example.',
+  '',
+  '## Today',
+  '',
+  '- [x] Open my first workspace',
+  '- [ ] Write down one useful idea',
+  '- [ ] Save a link to revisit',
+  '',
+  '> A short note now is easier to find than a thought you have to remember.',
+  '',
+  '| Topic | Note |',
+  '| --- | --- |',
+  '| Idea | Try a new reading list |',
+  '| Next step | Pick the first item |',
+  '',
+  'Use inline `code` for commands or a fenced block for a snippet:',
+  '',
+  '```text',
+  'capture → organize → revisit',
+  '```',
+  '',
+  'More examples in the [Markdown formatting guide](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax).',
+  '',
+].join('\n');
+let queue=Promise.resolve();
+function db(){return new Promise((resolve,reject)=>{const r=indexedDB.open('kagenote',1);r.onupgradeneeded=()=>r.result.createObjectStore('handles');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+async function directory(){const d=await db();const h=await new Promise((resolve,reject)=>{const r=d.transaction('handles').objectStore('handles').get('directory');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});if(!h||await h.queryPermission({mode:'readwrite'})!=='granted')throw Error('Choose or reconnect the folder in Options.');return h;}
+async function read(d,n,fallback){try{return await (await (await d.getFileHandle(n)).getFile()).text();}catch(e){if(e.name==='NotFoundError'&&fallback!==undefined)return fallback;throw e;}}
+async function write(d,n,v){const w=await (await d.getFileHandle(n,{create:true})).createWritable();try{await w.write(v);await w.close();}catch(e){await w.abort().catch(()=>{});throw e;}}
+function diff(now,old){const a=now.split('\n'),b=old.split('\n');let start=0,end=0;while(start<a.length&&start<b.length&&a[start]===b[start])start++;while(end<a.length-start&&end<b.length-start&&a[a.length-1-end]===b[b.length-1-end])end++;return {start,remove:a.length-start-end,insert:b.slice(start,b.length-end)};}
+function applyDiff(content, patch){const lines=content.split('\n');return lines.slice(0,patch.start).concat(patch.insert,lines.slice(patch.start+patch.remove)).join('\n');}
+async function hash(content){const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(content));return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');}
+const metadataSuffix = '.workspace.json';
+const noteFile = stem => `${stem}.md`;
+const metadataFile = stem => stem + metadataSuffix;
+const saveMetadata = (directory, metadata) =>
+  write(directory, metadataFile(metadata.stem), JSON.stringify(metadata, null, 2));
+
+function validSpace(space) {
+  return space && typeof space.id === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(space.id) &&
+    typeof space.title === 'string' && Number.isSafeInteger(space.revision) && space.revision >= 0;
+}
+
+function validMetadata(metadata, filename) {
+  const {space, position} = metadata || {};
+  return metadata?.version === 1 && validSpace(space) && safeStem(metadata.stem) && filenameKey(filename) === filenameKey(metadataFile(metadata.stem)) &&
+    Number.isInteger(position) && position >= 0 && position < 5 &&
+    Array.isArray(metadata.history) && Array.isArray(metadata.detachedHistory);
+}
+
+async function namesIn(directory) {
+  const names = [];
+  for await (const name of directory.keys()) names.push(name);
+  return names;
+}
+
+function safeStem(stem) {
+  return typeof stem === 'string' && stem.length > 0 && stem !== '.' && stem !== '..' &&
+    !/[<>:"/\\|?*\u0000-\u001f]/.test(stem);
+}
+
+async function noteBytes(directory, stem, fallback) {
+  try {
+    const handle = await directory.getFileHandle(noteFile(stem));
+    return await (await handle.getFile()).arrayBuffer();
+  } catch (error) {
+    if (error.name === 'NotFoundError' && fallback === null) return null;
+    throw error;
+  }
+}
+
+async function binaryHash(bytes) {
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).join(',');
+}
+
+async function removeIfPresent(directory, filename) {
+  try { await directory.removeEntry(filename); }
+  catch (error) { if (error.name !== 'NotFoundError') throw error; }
+}
+
+async function beginMove(directory, metadata, stem, title) {
+  const source = metadata.stem;
+  if (source === stem) {
+    metadata.stem = stem;
+    metadata.space.title = title;
+    await saveMetadata(directory, metadata);
+    return metadata;
+  }
+  const bytes = await noteBytes(directory, source);
+  const digest = await binaryHash(bytes);
+  metadata.moving = filenameKey(source) === filenameKey(stem)
+    ? {stem: `kagenote-moving-${crypto.randomUUID()}`, title, digest, next: {stem, title, digest}}
+    : {stem, title, digest};
+  await saveMetadata(directory, metadata);
+  return finishMove(directory, metadata);
+}
+
+async function finishMove(directory, metadata) {
+  const source = metadata.stem;
+  const {stem, title, digest, next} = metadata.moving;
+  if (!safeStem(stem) || filenameKey(stem) === filenameKey(source) || typeof title !== 'string') {
+    throw Error('Invalid workspace rename. The source files were kept.');
+  }
+  const raw = await read(directory, metadataFile(stem), null);
+  let target;
+  if (raw) {
+    target = JSON.parse(raw);
+    if (!validMetadata(target, metadataFile(stem)) || target.space.id !== metadata.space.id ||
+        target.movingFrom !== source) throw Error('The destination workspace file already exists.');
+  } else {
+    if (await noteBytes(directory, stem, null) !== null) throw Error('The destination Markdown file already exists.');
+    target = {...metadata, stem, space: {...metadata.space, title}, movingFrom: source};
+    delete target.moving;
+    if (next) target.moving = next;
+    await saveMetadata(directory, target);
+  }
+  const expected = await noteBytes(directory, source, null);
+  const copied = await noteBytes(directory, stem, null);
+  if (expected !== null && await binaryHash(expected) !== digest) {
+    throw Error('The source note changed during the rename. Both files were kept.');
+  }
+  if (copied === null || await binaryHash(copied) !== digest) {
+    if (expected === null || (copied !== null && copied.byteLength > 0)) {
+      throw Error('Could not verify the renamed Markdown file. Both files were kept.');
+    }
+    await write(directory, noteFile(stem), expected);
+    if (await binaryHash(await noteBytes(directory, stem)) !== digest) {
+      throw Error('Could not verify the renamed Markdown file. Both files were kept.');
+    }
+  }
+  await removeIfPresent(directory, noteFile(source));
+  await removeIfPresent(directory, metadataFile(source));
+  delete target.movingFrom;
+  await saveMetadata(directory, target);
+  return target.moving ? finishMove(directory, target) : target;
+}
+
+async function readWorkspaces(directory) {
+  const records = [];
+  const empty = [];
+  for await (const name of directory.keys()) {
+    if (!name.endsWith(metadataSuffix)) continue;
+    const raw = await read(directory, name);
+    if (!raw) {
+      empty.push(filenameKey(name));
+      continue;
+    }
+    const metadata = JSON.parse(raw);
+    if (!metadata?.stem && validSpace(metadata?.space) &&
+        filenameKey(name) === filenameKey(metadataFile(metadata.space.id))) continue;
+    if (safeStem(metadata?.stem) && isNumberedCopy(name, metadata.stem, metadataSuffix) &&
+        validMetadata(metadata, metadataFile(metadata.stem))) continue;
+    if (!validMetadata(metadata, name)) throw Error('Invalid workspace metadata.');
+    records.push(metadata);
+  }
+  const pendingTargets = new Set(records.filter(record => safeStem(record.moving?.stem))
+    .map(record => filenameKey(metadataFile(record.moving.stem))));
+  if (empty.some(name => !pendingTargets.has(name))) throw Error('Invalid empty workspace metadata.');
+  return records;
+}
+
+async function finishInitialization(directory, metadata) {
+  const filename = noteFile(metadata.stem);
+  const existing = await read(directory, filename, null);
+  const content = existing || (metadata.position === 0 ? starterNote : '');
+  if (existing !== content) await write(directory, filename, content);
+  metadata.space.headHash = await hash(content);
+  delete metadata.initializing;
+  await saveMetadata(directory, metadata);
+}
+
+async function openWorkspaces(directory) {
+  let records = await readWorkspaces(directory);
+  if (records.some(record => record.moving || record.movingFrom)) {
+    const stems = new Set(records.map(record => record.stem));
+    for (const record of records) {
+      if (record.movingFrom && stems.has(record.movingFrom)) continue;
+      if (record.movingFrom) {
+        await noteBytes(directory, record.stem);
+        delete record.movingFrom;
+        await saveMetadata(directory, record);
+      }
+      if (record.moving) await finishMove(directory, record);
+    }
+    records = await readWorkspaces(directory);
+  }
+  const workspaces = new Map();
+  for (const record of records) {
+    if (workspaces.has(record.position)) throw Error('Duplicate workspace position.');
+    workspaces.set(record.position, record);
+  }
+  for (let position = 0; position < 5; position++) {
+    let metadata = workspaces.get(position);
+    if (!metadata) {
+      const space = {id: crypto.randomUUID(), title: workspaceTitles[position], revision: 0};
+      const stem = freeWorkspaceStem(space.title, await namesIn(directory));
+      metadata = {version: 1, position, stem, space, history: [], detachedHistory: [], initializing: true};
+      await saveMetadata(directory, metadata);
+    }
+    if (metadata.initializing) await finishInitialization(directory, metadata);
+    if (!metadata.defaultTitleUpdated && metadata.space.title === `KageNote ${position + 1}`) {
+      if (metadata.pending) await recover(directory, metadata);
+      const title = workspaceTitles[position];
+      const stem = freeWorkspaceStem(title, await namesIn(directory));
+      metadata.defaultTitleUpdated = true;
+      metadata = await beginMove(directory, metadata, stem, title);
+    }
+    workspaces.set(position, metadata);
+  }
+  return [...workspaces.values()].sort((a, b) => a.position - b.position);
+}
+
+async function recover(directory, metadata) {
+  const transaction = metadata.pending;
+  const space = metadata.space;
+  if (!transaction || transaction.revision !== space.revision) throw Error('Invalid pending workspace save.');
+  const current = await read(directory, noteFile(metadata.stem));
+  const digest = await hash(current);
+  if (digest !== transaction.oldHash && digest !== transaction.newHash) {
+    throw Error('The note changed during an interrupted save. Back up the files before repair.');
+  }
+  const next = digest === transaction.newHash ? current : applyDiff(current, transaction.forward);
+  if (await hash(next) !== transaction.newHash) throw Error('Invalid recovery diff.');
+  if (digest !== transaction.newHash) await write(directory, noteFile(metadata.stem), next);
+  space.revision = transaction.nextRevision;
+  space.headHash = transaction.newHash;
+  space.updatedAt = transaction.time;
+  metadata.history = transaction.history;
+  metadata.detachedHistory = transaction.detachedHistory;
+  delete metadata.pending;
+  await saveMetadata(directory, metadata);
+}
+
+function entry(space, revision, newer, older, time) {
+  return {spaceId: space.id, parent: revision, revision, time, diff: diff(newer, older)};
+}
+
+function isNumberedCopy(name, stem, suffix) {
+  const file = filenameKey(name);
+  const prefix = filenameKey(stem) + ' ';
+  const number = file.slice(prefix.length, -suffix.length);
+  return file.startsWith(prefix) && file.endsWith(suffix) && /^\d+$/.test(number) && Number(number) >= 2;
+}
+
+function mergeIndependentEdits(base, draft, disk) {
+  if (draft === disk) return disk;
+  if (draft === base) return disk;
+  if (disk === base) return draft;
+  const changes = [diff(base, draft), diff(base, disk)].sort((a, b) => a.start - b.start);
+  const [first, second] = changes;
+  if (first.start === second.start || first.start + first.remove > second.start) return null;
+  return applyDiff(applyDiff(base, second), first);
+}
+
+async function fileCopies(directory, workspaces, metadata) {
+  const managed = new Set(workspaces.flatMap(({stem}) => [noteFile(stem), metadataFile(stem)]).map(filenameKey));
+  const reviews = Array.isArray(metadata.cloudReviews) ? metadata.cloudReviews : [];
+  const files = [];
+  for (const name of await namesIn(directory)) {
+    if (managed.has(filenameKey(name))) continue;
+    if (isNumberedCopy(name, metadata.stem, '.md')) {
+      let reviewed = false;
+      const review = reviews.find(entry => entry?.name === name);
+      if (review) {
+        try {
+          const file = await (await directory.getFileHandle(name)).getFile();
+          reviewed = review.size === file.size && review.modified === file.lastModified;
+        } catch {
+          // A cloud placeholder can be listed before the browser can read it.
+        }
+      }
+      files.push({name, kind: 'note', reviewed});
+    } else if (isNumberedCopy(name, metadata.stem, metadataSuffix) ||
+        isNumberedCopy(name, metadata.stem + '.workspace', '.json')) {
+      files.push({name, kind: 'metadata'});
+    }
+  }
+  return files.sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
+}
+
+async function reviewCopy(directory, workspaces, metadata, name) {
+  const files = await fileCopies(directory, workspaces, metadata);
+  if (!files.some(file => file.name === name && file.kind === 'note')) throw Error('The selected iCloud copy is unavailable.');
+  const file = await (await directory.getFileHandle(name)).getFile();
+  const content = await file.text();
+  return {name, content, hash: await hash(content), size: file.size, modified: file.lastModified};
+}
+
+async function snapshot(d, metadata, base) {
+  if (metadata.pending) await recover(d, metadata);
+  const {space, history} = metadata;
+  const content = await read(d, noteFile(metadata.stem));
+  const digest = await hash(content);
+  const external = Boolean(space.headHash && space.headHash !== digest);
+  if (!external) {
+    return {metadata, space, content, history, digest};
+  }
+
+  // A reverse diff cannot recover unchanged lines overwritten outside KageNote.
+  // Only bridge the chain when the previous head matches its durable hash.
+  const previous = typeof base === 'string' && await hash(base) === space.headHash ? base : null;
+  return {metadata, space, content, history, digest, external, previous};
+}
+
+async function commit(d, current, content, forceCheckpoint = false) {
+  const {metadata, space, digest, external, previous} = current;
+  const now = Date.now();
+  const time = new Date(now).toISOString();
+  const settings = {...defaults, ...(await chrome.storage.local.get('settings')).settings};
+  const intervalMinutes = settings.historyHours * 60 + settings.historyMinutes;
+  const oldRevision = space.revision;
+  let revision = oldRevision;
+  const archived = external && previous === null && current.history.length > 0;
+  const detachedHistory = archived
+    ? [...metadata.detachedHistory, {revision: oldRevision, history: current.history}]
+    : metadata.detachedHistory;
+  const history = archived ? [] : current.history.slice();
+  if (external && previous !== null) {
+    history.unshift(entry(space, revision++, current.content, previous, time));
+  }
+  if (content !== current.content || previous === null) {
+    const checkpoint = entry(space, revision++, content, current.content, time);
+    if (!external && !forceCheckpoint && intervalMinutes > 0) {
+      const latest = history[0];
+      const elapsed = now - Date.parse(latest?.time);
+      if (latest?.intervalMinutes === intervalMinutes &&
+          (latest.fromRevision ?? latest.revision + 1) === oldRevision &&
+          elapsed >= 0 && elapsed < intervalMinutes * 60_000) {
+        const baseline = applyDiff(current.content, latest.diff);
+        history[0] = {...latest, fromRevision: revision, diff: diff(content, baseline)};
+      } else {
+        history.unshift({...checkpoint, intervalMinutes});
+      }
+    } else {
+      history.unshift(checkpoint);
+    }
+  }
+  history.splice(Math.max(1, Math.min(1000, settings.retention)));
+  metadata.pending = {
+    revision: oldRevision, nextRevision: revision, oldHash: digest,
+    newHash: await hash(content), time,
+    forward: diff(current.content, content), history, detachedHistory,
+  };
+  await saveMetadata(d, metadata);
+  await recover(d, metadata);
+  return {space, content, changed: true, archived: Boolean(archived)};
+}
+
+async function operate(m) {
+  const d = await directory();
+  const workspaces = await openWorkspaces(d);
+  const metadata = workspaces.find(entry => entry.space.id === m.id);
+  const space = metadata?.space;
+  switch (m.op) {
+    case 'list':
+      return workspaces.map(entry => entry.space);
+    case 'backup': {
+      const spaces = [];
+      for (const record of workspaces) {
+        const {space, detachedHistory} = record;
+        const current = await snapshot(d, record, space.id === m.id ? m.base : undefined);
+        if (current.external && current.previous === null && current.history.length) {
+          throw Error(`Save an edit in “${space.title}” to archive its detached history before exporting a backup.`);
+        }
+        const canBridge = current.external && current.previous !== null;
+        const history = canBridge
+          ? [entry(space, space.revision, current.content, current.previous, new Date().toISOString()), ...current.history].slice(0, 1000)
+          : current.history;
+        const metadata = {...space, headHash: current.digest, revision: space.revision + (canBridge ? 1 : 0)};
+        spaces.push({space: metadata, content: current.content, history, detachedHistory});
+      }
+      return {format: 'kagenote-backup', version: 1, exportedAt: new Date().toISOString(),
+        spaces, settings: {...defaults, ...(await chrome.storage.local.get('settings')).settings}};
+    }
+
+  }
+  if (!space) throw Error('This space is unavailable in the active folder. Your draft can still be exported.');
+  if (m.op === 'file-conflicts') return fileCopies(d, workspaces, metadata);
+  const current = await snapshot(d, metadata, m.base);
+  switch (m.op) {
+    case 'read':
+      return {space, content: current.content, history: m.includeHistory === false ? undefined : current.external ? (current.previous === null ? [] : [
+          entry(space, space.revision, current.content, current.previous, new Date().toISOString()), ...current.history
+        ]) : current.history,
+        hasFileConflicts: m.includeHistory === false
+          ? (await fileCopies(d, workspaces, metadata)).some(file => !file.reviewed) : undefined,
+        external: current.external, historyUnavailable: current.external && current.previous === null};
+    case 'review-file-conflict': {
+      const copy = await reviewCopy(d, workspaces, metadata, m.name);
+      return {copy, content: current.content, hash: current.digest, revision: space.revision};
+    }
+    case 'resolve-file-conflict': {
+      if (typeof m.content !== 'string') throw Error('Invalid resolution.');
+      const copy = await reviewCopy(d, workspaces, metadata, m.name);
+      if (m.hash !== current.digest || m.revision !== space.revision || m.copyHash !== copy.hash) {
+        throw Error('The note or iCloud copy changed. Reopen the comparison before saving.');
+      }
+      const reviews = Array.isArray(metadata.cloudReviews) ? metadata.cloudReviews : [];
+      metadata.cloudReviews = [
+        ...reviews.filter(review => review?.name !== copy.name),
+        {name: copy.name, hash: copy.hash, size: copy.size, modified: copy.modified},
+      ].slice(-100);
+      if (m.content === current.content) {
+        await saveMetadata(d, metadata);
+        return {space, content: current.content, changed: false};
+      }
+      return commit(d, current, m.content, true);
+    }
+    case 'rename': {
+      if (typeof m.title !== 'string' || !m.title.trim()) throw Error('A title is required.');
+      const title = m.title.trim().slice(0, 100);
+      if (space.title === title) return workspaces.map(entry => entry.space);
+      const stem = workspaceStem(title);
+      const source = metadata.stem;
+      const oldFiles = new Set([noteFile(source), metadataFile(source)].map(filenameKey));
+      const destination = new Set([noteFile(stem), metadataFile(stem)].map(filenameKey));
+      if ((await namesIn(d)).some(name => destination.has(filenameKey(name)) && !oldFiles.has(filenameKey(name)))) {
+        throw Error('A file with that workspace name already exists. Choose a different title.');
+      }
+      metadata.defaultTitleUpdated = true;
+      const updated = await beginMove(d, metadata, stem, title);
+      return workspaces.map(record => record === metadata ? updated.space : record.space);
+    }
+    case 'save':
+      if (typeof m.content !== 'string' || !Number.isSafeInteger(m.revision)) throw Error('Invalid save request.');
+      if (typeof m.expectedContent === 'string' && current.content !== m.expectedContent) {
+        const merged = mergeIndependentEdits(m.expectedContent, m.content, current.content);
+        if (merged === null) return {conflict: true, space, content: current.content, external: current.external};
+        const result = merged === current.content
+          ? {space, content: current.content, changed: false}
+          : await commit(d, current, merged, true);
+        return {...result, mergedContent: merged, external: merged === current.content && current.external};
+      }
+      if (space.revision !== m.revision) return {conflict: true, space, content: current.content};
+      if (current.content === m.content && (!current.external || current.previous === null)) {
+        return {space, content: current.content, changed: false};
+      }
+      return commit(d, current, m.content, m.forceCheckpoint === true);
+    default:
+      throw Error('Unsupported operation.');
+  }
+}
+function validHistoryIntervalSetting(name, value) {
+  if (name === 'historyHours') return Number.isInteger(value) && value >= 0 && value <= 999;
+  if (name === 'historyMinutes') return Number.isInteger(value) && value >= 0 && value <= 55 && value % 5 === 0;
+  return true;
+}
+
+let settingsQueue = Promise.resolve();
+chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  if (message?.target !== 'worker' || message.op !== 'update-setting') return;
+  if (sender.id !== chrome.runtime.id || sender.url !== chrome.runtime.getURL('src/options.html') ||
+      !Object.hasOwn(defaults, message.name) || !validHistoryIntervalSetting(message.name, message.value)) {
+    reply({ok: false, error: 'Invalid setting request.'});
+    return;
+  }
+  const update = settingsQueue.then(async () => {
+    const {settings} = await chrome.storage.local.get('settings');
+    await chrome.storage.local.set({settings: {...settings, [message.name]: message.value}});
+  });
+  settingsQueue = update.catch(() => {});
+  update.then(() => reply({ok: true}), error => reply({ok: false, error: error.message}));
+  return true;
+});
+
+function viewStateKey(tabId) {
+  return `view-state:${tabId}`;
+}
+
+async function viewState(tabId, state) {
+  const storage = chrome.storage.session;
+  if (!storage || !Number.isInteger(tabId)) return null;
+  const key = viewStateKey(tabId);
+  if (state === undefined) return (await storage.get(key))[key] ?? null;
+  const validId = id => typeof id === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(id);
+  const positions = Array.isArray(state?.positions) ? state.positions.slice(0, 5) : [];
+  const clean = {
+    active: validId(state?.active) ? state.active : null,
+    preview: state?.preview === true,
+    positions: positions.filter(row => Array.isArray(row) && validId(row[0]) &&
+      row.slice(1, 4).length === 3 && row.slice(1, 4).every(value => Number.isFinite(value) && value >= 0))
+      .map(row => row.slice(0, 4)),
+  };
+  await storage.set({[key]: clean});
+}
+
+chrome.tabs?.onRemoved?.addListener(tabId => {
+  chrome.storage.session?.remove(viewStateKey(tabId)).catch(() => {});
+});
+
+chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  if (sender.id !== chrome.runtime.id || message?.target !== 'worker' || message.op === 'update-setting') return;
+  const respond = task => {
+    task.then(value => reply({ok: true, value}), error => reply({ok: false, error: error.message}));
+    return true;
+  };
+  if (message.op === 'settings') {
+    return respond(chrome.storage.local.get('settings').then(({settings}) => ({...defaults, ...settings})));
+  }
+  if (sender.url?.split('?')[0] !== chrome.runtime.getURL('src/editor.html')) {
+    reply({ok: false, error: 'Untrusted sender.'});
+    return;
+  }
+  if (message.op === 'view-state') return respond(viewState(sender.tab?.id, message.state));
+  if (!['list', 'read', 'save', 'rename', 'backup', 'file-conflicts', 'review-file-conflict', 'resolve-file-conflict'].includes(message.op)) {
+    reply({ok: false, error: 'Unsupported operation.'});
+    return;
+  }
+  const task = queue.then(() => operate(message));
+  queue = task.catch(() => {});
+  return respond(task.then(value => {
+    if (message.op === 'rename' || message.op === 'resolve-file-conflict' || (message.op === 'save' && value.changed)) {
+      chrome.runtime.sendMessage({target: 'views', type: 'changed', id: message.id}).catch(() => {});
+    }
+    if (message.op === 'save' && !value.conflict) {
+      const {content, ...result} = value;
+      return result;
+    }
+    return value;
+  }));
+});
+let settingsBroadcast = 0;
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes.settings) return;
+  // The content scripts cannot rely on events for trusted-only storage.
+  const message = {type: 'settings-changed', settings: {...defaults, ...changes.settings.newValue}};
+  const broadcast = ++settingsBroadcast;
+  chrome.tabs.query({}).then(tabs => {
+    if (broadcast !== settingsBroadcast) return;
+    return Promise.allSettled(tabs.filter(tab => tab.id !== undefined)
+      .map(tab => chrome.tabs.sendMessage(tab.id, message)));
+  }).catch(console.error);
+});
+
+async function toggle(tab){if(tab?.id){try{await chrome.tabs.sendMessage(tab.id,{type:'toggle'});return;}catch{}}const url=chrome.runtime.getURL('src/editor.html')+(tab?.incognito?'?incognito-fallback=1':'');if(tab?.incognito){const windows=await chrome.windows.getAll();const normal=windows.find(w=>!w.incognito);if(normal)await chrome.tabs.create({windowId:normal.id,url});else await chrome.windows.create({url,incognito:false});}else await chrome.tabs.create({url});}
+chrome.action.onClicked.addListener(toggle);chrome.commands.onCommand.addListener(async c=>{if(c==='toggle-note'){const [tab]=await chrome.tabs.query({active:true,lastFocusedWindow:true});await toggle(tab);}});chrome.runtime.onInstalled.addListener(()=>chrome.storage.local.setAccessLevel({accessLevel:'TRUSTED_CONTEXTS'}));

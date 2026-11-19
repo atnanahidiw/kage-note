@@ -1,0 +1,510 @@
+:root{color-scheme:light dark;font:14px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:Canvas;color:CanvasText}main{max-width:760px;margin:auto;padding:24px}section{margin:24px 0;padding:20px;border:1px solid #8886;border-radius:12px}label{display:inline-block;margin:6px}button,input,select,textarea{font:inherit}button{cursor:pointer;padding:6px 9px;border:1px solid #8886;border-radius:6px;background:Canvas;color:CanvasText}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #6b8cff;outline-offset:2px}.editor{height:100vh;display:flex;flex-direction:column}header{display:flex;gap:5px;align-items:center;padding:9px;border-bottom:1px solid #8885}#status{margin:6px 10px;font-size:12px;color:GrayText}textarea{flex:1;width:100%;resize:none;border:0;outline:0;padding:14px;line-height:1.6;background:Canvas;color:CanvasText}article{padding:16px;overflow:auto;line-height:1.6}dialog{max-width:90vw;max-height:85vh;overflow:auto;border:1px solid #888;border-radius:10px}#revisions{display:flex;flex-direction:column;gap:4px}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+article pre,article table{max-width:100%;overflow:auto}article pre{padding:12px;background:#8882;border-radius:6px}article table{display:block;border-collapse:collapse}article th,article td{border:1px solid #8888;padding:6px}article blockquote{border-left:3px solid #888;padding-left:12px;margin-left:0}article img{max-width:100%}article a{color:#557be0}
+
+[hidden] { display: none !important; }
+button:disabled { cursor: default; }
+#changes .added { background: color-mix(in srgb, #24a060 23%, Canvas); }
+#changes .removed { background: color-mix(in srgb, #e45151 23%, Canvas); }
+article pre { white-space: pre; overflow-wrap: normal; }
+article { overflow-wrap: anywhere; }
+dialog label { display: block; }
+dialog textarea { border: 1px solid GrayText; }
+
+@font-face {
+  font-family: "Source Serif 4";
+  src: url("fonts/SourceSerif4Variable-Roman.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Source Serif 4";
+  src: url("fonts/SourceSerif4Variable-Italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 200 900;
+  font-display: swap;
+}
+
+/* The iframe blurs the webpage behind this translucent layer. */
+.editor {
+  --note-font: "Source Serif 4", Georgia, serif;
+  --note-size: 14px;
+  --ink: light-dark(#222120, #f1f1f1);
+  --muted: light-dark(#3d3a36, #d0d0d0);
+  --line: light-dark(#38332b38, #ffffff39);
+  --chip: light-dark(#fffaf326, #14141435);
+  --paper: light-dark(#fbf8ef, #292929);
+  --footer-surface: var(--paper);
+  --footer-light-opacity: 100%;
+  --footer-dark-opacity: 100%;
+  --accent: light-dark(#38322a, #ececec);
+  --selected: light-dark(#d4c9b9a8, #5b5b5bb3);
+  color: var(--ink);
+  background: var(--paper);
+  font-size: var(--note-size);
+  overflow: hidden;
+}
+
+.embedded-note {
+  background: transparent;
+}
+
+.embedded-note .editor {
+  --footer-light-opacity: 7%;
+  --footer-dark-opacity: 36%;
+  --footer-surface: light-dark(
+    color-mix(in srgb, #fffdf6 var(--footer-light-opacity), transparent),
+    color-mix(in srgb, #242424 var(--footer-dark-opacity), transparent)
+  );
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.editor .note-surface {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.embedded-note .editor .note-surface {
+  background: linear-gradient(
+    145deg,
+    light-dark(#fffefb1a, #36363666),
+    var(--footer-surface) 76%
+  );
+}
+
+.embedded-note.dialog-viewport .editor {
+  position: fixed;
+  left: var(--panel-left);
+  right: var(--panel-right);
+  top: var(--panel-top);
+  bottom: var(--panel-bottom);
+  width: min(var(--panel-width), 100vw);
+  height: calc(100vh * 2 / 3);
+  border-radius: 5px;
+}
+
+.editor .note-toolbar {
+  flex: 0 0 auto;
+  gap: 8px;
+  padding: 12px 12px 9px 16px;
+  border: 0;
+}
+
+.editor #space {
+  min-width: 0;
+  margin-right: auto;
+  padding: 5px 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  background: transparent;
+  border-color: transparent;
+  font-size: 1.15em;
+  font-weight: 700;
+  letter-spacing: -.035em;
+}
+
+.editor .toolbar-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--chip);
+}
+
+.editor .toolbar-actions svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+  margin: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.editor button {
+  color: var(--ink);
+  background: var(--chip);
+  border-color: var(--line);
+  border-radius: 3px;
+}
+
+.editor button:not(:disabled):hover,
+.editor #preview[aria-pressed="true"] {
+  border-color: var(--line);
+  background: var(--selected);
+  color: var(--accent);
+}
+
+.editor button:disabled {
+  opacity: .55;
+}
+
+.editor .toolbar-actions button {
+  width: clamp(26px, 9vw, 32px);
+  height: 31px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+.editor .menu-actions {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.editor .menu-actions button {
+  text-align: left;
+}
+
+.editor .note-footer {
+  flex: 0 0 auto;
+  padding: 7px 17px 9px;
+  background: var(--footer-surface);
+}
+
+.editor .status-line,
+.editor #fallback {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.editor .note-footer:has(#status[data-state="alert"]) {
+  --footer-color: light-dark(
+    color-mix(in srgb, #ec5865 var(--footer-light-opacity), transparent),
+    color-mix(in srgb, #ad243a var(--footer-dark-opacity), transparent)
+  );
+}
+
+.editor .note-footer:has(#status[data-state="success"]) {
+  --footer-color: light-dark(
+    color-mix(in srgb, #4cbd6e var(--footer-light-opacity), transparent),
+    color-mix(in srgb, #087436 var(--footer-dark-opacity), transparent)
+  );
+}
+
+.editor .note-footer:has(#status:is([data-state="alert"], [data-state="success"])) {
+  background: linear-gradient(to right, var(--footer-color) 0 65%, var(--footer-surface) 95%);
+}
+
+.editor #status[data-state="alert"] {
+  color: light-dark(#691d24, #ffe0e0);
+}
+
+.editor #status[data-state="success"] {
+  color: light-dark(#20492b, #d8f4dd);
+}
+
+.editor .note-footer:has(#status[data-state="alert"]) #connectFolder {
+  color: light-dark(#691d24, #ffe0e0);
+  border-color: light-dark(#691d2440, #ffffff59);
+  background: #ffffff12;
+}
+
+.editor #fallback {
+  padding: 0 16px 8px;
+}
+
+.editor :is(#text, #noteInput, #render) {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  margin: 0 12px 8px;
+  padding: 13px 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: var(--ink);
+  background: var(--chip);
+  font: 400 var(--note-size)/1.65 var(--note-font);
+  font-optical-sizing: auto;
+  caret-color: var(--accent);
+  scrollbar-color: var(--line) transparent;
+}
+
+.editor #text::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.editor #text:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.embedded-note .editor :is(#text, #noteInput, #render) {
+  background: transparent;
+}
+
+.editor #noteInput {
+  padding: 0;
+}
+
+.editor #noteInput .cm-editor {
+  height: 100%;
+  background: transparent;
+}
+
+.editor #noteInput .cm-focused {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.editor #noteInput .cm-scroller {
+  font: inherit;
+}
+
+.editor #noteInput .cm-content {
+  padding-block: 13px 18px;
+  caret-color: var(--accent);
+}
+
+.editor #noteInput .cm-line {
+  padding-inline: 6px 14px;
+}
+
+.editor #noteInput .cm-gutters {
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+}
+
+.editor #noteInput .cm-foldGutter {
+  padding-left: 5px;
+}
+
+.editor #noteInput :is(.cm-foldGutter .cm-gutterElement, .cm-foldPlaceholder) {
+  cursor: pointer;
+}
+
+.editor #noteInput .cm-placeholder {
+  color: var(--muted);
+}
+
+.editor :is(#render, #oldMarkdown) {
+  padding-inline-start: 36px;
+}
+
+.editor article .foldable-heading {
+  position: relative;
+}
+
+.editor article .foldable-heading:has(> .heading-toggle:enabled) {
+  cursor: pointer;
+}
+
+.editor article .heading-toggle {
+  position: absolute;
+  inset-inline-start: calc(-33px + var(--heading-tier, 0) * 3px);
+  inset-block-start: 0;
+  width: 16px;
+  height: 17px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--note-size);
+  line-height: 1;
+}
+
+.editor article .heading-toggle::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-top: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.editor article .heading-toggle[aria-expanded="true"]::before {
+  transform: rotate(135deg);
+}
+
+.editor :where(dialog h2, pre, code) {
+  font-size: var(--note-size);
+}
+
+.editor article :is(h1, h2, h3, h4, h5, h6) {
+  margin-block: 1.1em .45em;
+  font-family: var(--note-font);
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.editor article h1 { font-size: 1.7em; }
+.editor article h2 { font-size: 1.45em; --heading-tier: 1; }
+.editor article h3 { font-size: 1.27em; --heading-tier: 2; }
+.editor article h4 { font-size: 1.15em; --heading-tier: 3; }
+.editor article h5 { font-size: 1.07em; --heading-tier: 4; }
+.editor article h6 { font-size: 1em; --heading-tier: 5; }
+
+.editor #oldMarkdown {
+  font-family: var(--note-font);
+}
+
+.editor article > :first-child {
+  margin-top: 0;
+}
+
+.editor article a {
+  color: var(--accent);
+  text-underline-offset: .18em;
+}
+
+.editor article ul,
+.editor article ol {
+  padding-inline-start: 1.4em;
+}
+
+.editor article li + li {
+  margin-top: .2em;
+}
+
+.editor article blockquote {
+  padding: .15em 0 .15em .8em;
+  border-color: var(--accent);
+  color: var(--muted);
+}
+
+.editor article blockquote p {
+  margin-block: .25em;
+}
+
+.editor article :not(pre) > code,
+.editor article pre,
+.editor article th {
+  background: var(--selected);
+}
+
+.editor article :not(pre) > code {
+  border-radius: 5px;
+  padding: .1em .3em;
+}
+
+.editor article th,
+.editor article td {
+  border-color: var(--line);
+}
+
+.editor dialog {
+  position: fixed;
+  inset: 0;
+  width: min(var(--dialog-width, 360px), calc(100% - 32px));
+  max-width: none;
+  max-height: calc(100% - 32px);
+  margin: auto;
+  padding: 18px;
+  color: var(--ink);
+  background: var(--paper);
+  border-color: var(--line);
+  border-radius: 4px;
+  box-shadow: 0 12px 32px #0003;
+}
+
+.editor :is(#historyDialog, #conflictDialog) {
+  --dialog-width: 620px;
+}
+
+.editor #fileConflictDialog {
+  --dialog-width: 720px;
+}
+
+.editor #fileConflictDialog label {
+  margin: 8px 0;
+}
+
+.editor .cloud-versions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 10px;
+}
+
+.editor #fileConflictDialog textarea {
+  display: block;
+  margin-top: 4px;
+  padding: 8px;
+  border-color: var(--line);
+  color: var(--ink);
+  background: var(--chip);
+}
+
+.editor .cloud-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.editor dialog::backdrop {
+  background: #0004;
+}
+
+.editor #renameDialog h2 {
+  margin: 0 0 12px;
+  font-size: 1.35em;
+  line-height: 1.3;
+}
+
+.editor #renameDialog label {
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+
+.editor #spaceName {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: var(--ink);
+  background: light-dark(#fffcf5, #202020);
+}
+
+.editor .rename-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.editor .rename-actions button[type="submit"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--paper);
+  font-weight: 650;
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .embedded-note .editor {
+    --footer-light-opacity: 100%;
+    --footer-dark-opacity: 100%;
+    --footer-surface: Canvas;
+  }
+
+  .embedded-note .editor .note-surface {
+    background: Canvas;
+  }
+}
+
+
+.editor #connectFolder {
+  margin-top: 5px;
+  font-size: 11px;
+}

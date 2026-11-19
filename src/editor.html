@@ -1,0 +1,69 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>KageNote</title><link rel="stylesheet" href="style.css"></head><body class="editor">
+<div class="note-surface">
+<header class="note-toolbar">
+  <button id="space" type="button" title="Rename workspace">KageNote</button>
+  <div class="toolbar-actions" role="group" aria-label="Workspace controls">
+    <button id="prev" type="button" aria-label="Previous workspace" title="Previous workspace">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+    </button>
+    <button id="next" type="button" aria-label="Next workspace" title="Next workspace">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+    </button>
+    <button id="preview" type="button" aria-label="Markdown preview" aria-pressed="false" title="Markdown preview">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+    </button>
+    <button id="menu" type="button" aria-label="Menu" aria-haspopup="dialog" title="Menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+  </div>
+</header>
+<p id="fallback" hidden>Opened in a regular window because this page cannot host the panel in incognito.</p>
+<textarea id="text" aria-label="Markdown note" placeholder="Write a note…" spellcheck="true"></textarea>
+<article id="render" aria-label="Markdown preview" hidden></article>
+</div>
+<footer class="note-footer"><p class="status-line" role="status"><span id="status">Loading…</span></p><button id="connectFolder" type="button" hidden>Folder settings</button></footer>
+<dialog id="menuDialog" aria-labelledby="menuTitle">
+  <h2 id="menuTitle">Menu</h2>
+  <div class="menu-actions">
+    <button id="history">History</button>
+    <button id="fileConflicts">iCloud conflicts</button>
+    <button id="export">Export Markdown</button>
+    <button id="backup">Download backup</button>
+    <button id="options">Options</button>
+  </div>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<dialog id="fileConflictDialog" aria-labelledby="fileConflictTitle">
+  <h2 id="fileConflictTitle">iCloud file conflicts</h2>
+  <p>Review numbered copies in this workspace. Saving a resolution updates the main note and keeps the copies on disk.</p>
+  <p id="fileConflictStatus" role="status"></p>
+  <ul id="metadataCopies" hidden></ul>
+  <label id="cloudCopyLabel" hidden>Numbered copy
+    <select id="cloudCopy"></select>
+  </label>
+  <div id="cloudComparison" hidden>
+    <div class="cloud-versions">
+      <label>Current note<textarea id="cloudCurrent" rows="8" readonly></textarea></label>
+      <label>Numbered copy<textarea id="cloudAlternate" rows="8" readonly></textarea></label>
+    </div>
+    <label>Merge result<textarea id="cloudMerged" rows="6"></textarea></label>
+    <div class="cloud-actions">
+      <button id="keepCloudCurrent" type="button">Keep current</button>
+      <button id="useCloudCopy" type="button">Use copy</button>
+      <button id="saveCloudMerge" type="button">Save merge</button>
+    </div>
+  </div>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<dialog id="renameDialog" aria-labelledby="renameTitle">
+  <form method="dialog">
+    <h2 id="renameTitle">Rename workspace</h2>
+    <label for="spaceName">Workspace title</label>
+    <input id="spaceName" type="text" maxlength="100" required>
+    <div class="rename-actions">
+      <button id="cancelRename" type="button">Cancel</button>
+      <button type="submit" value="rename">Rename</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="conflictDialog" aria-labelledby="conflictTitle"><h2 id="conflictTitle">Conflicting changes</h2><p>Your draft remains in the editor. Compare it with the saved version and choose how to proceed.</p><label>Your draft <textarea id="localDraft" rows="6"></textarea></label><label>Saved version<textarea id="remote" readonly rows="8"></textarea></label><button id="useRemote">Use saved version</button><button id="keepDraft">Use my edited draft</button><button id="cancelConflict">Decide later</button></dialog><dialog id="historyDialog" aria-labelledby="historyTitle"><h2 id="historyTitle">History</h2><div id="revisions"></div><label>Compare with <select id="compare"><option value="current">Current note</option><option value="previous">Previous revision</option></select></label><pre id="changes" aria-label="Changes"></pre><label><input id="historyMarkdown" type="checkbox"> Render Markdown</label><pre id="old"></pre><article id="oldMarkdown" hidden></article><button id="restore">Restore this version</button><button id="dismiss">Close</button></dialog><script src="vendor/codemirror.js"></script><script src="note-input.js"></script><script src="markdown.js"></script><script src="editor.js"></script></body></html>

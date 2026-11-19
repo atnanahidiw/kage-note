@@ -1,0 +1,192 @@
+.options {
+  --page: light-dark(#edf1f8, #111722);
+  --card: light-dark(#fff, #1a2332);
+  --control: light-dark(#f8faff, #121923);
+  --ink: light-dark(#18263b, #edf2fc);
+  --muted: light-dark(#4d5e75, #b9c8df);
+  --line: light-dark(#d7dfed, #3a4960);
+  --accent: light-dark(#244c9c, #b1caff);
+  --selected: light-dark(#eaf1ff, #233b62);
+  background: var(--page);
+  color: var(--ink);
+  line-height: 1.55;
+}
+
+.options main {
+  max-width: 880px;
+  padding: clamp(16px, 4vw, 36px);
+}
+
+.options .options-title {
+  display: flex;
+  gap: 12px;
+  padding: 0;
+  margin-bottom: 20px;
+  border: 0;
+}
+
+.options h1 {
+  margin: 0;
+  font-size: clamp(1.6rem, 4vw, 2rem);
+  letter-spacing: -.03em;
+}
+
+.options h2 {
+  margin: 0 0 6px;
+  font-size: 1.18rem;
+}
+
+.options .settings-card {
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.options p {
+  margin: 0 0 12px;
+  max-width: 69ch;
+}
+
+.options .hint,
+.options [role="status"] {
+  color: var(--muted);
+}
+
+.options .hint:last-child {
+  margin-bottom: 0;
+}
+
+.options fieldset {
+  min-width: 0;
+  margin: 18px 0 0;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.options legend {
+  padding: 0 8px 0 0;
+  font-weight: 700;
+}
+
+.options .field-grid,
+.options .trigger-grid {
+  display: grid;
+  gap: 10px 14px;
+}
+
+.options .field-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+}
+
+.options .trigger-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 460px;
+  margin-bottom: 14px;
+}
+
+.options label {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  font-weight: 560;
+}
+
+.options .trigger-grid label {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 5px clamp(4px, 1vw, 10px);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.options .trigger-grid label:has(:checked) {
+  background: var(--selected);
+  border-color: var(--accent);
+}
+
+.options .trigger-grid .middle-right {
+  grid-column: 3;
+}
+
+.options input[type="checkbox"] {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.options input:not([type="checkbox"]),
+.options select,
+.options button {
+  min-width: 0;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--control);
+  color: var(--ink);
+}
+
+.options button:not(:disabled):hover {
+  border-color: var(--accent);
+}
+
+.options button:disabled {
+  opacity: .55;
+}
+
+.options .button-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.options .align-end {
+  align-items: end;
+  margin-bottom: 8px;
+}
+
+.options .chord-field {
+  width: 145px;
+  max-width: 100%;
+}
+
+.options .save-row {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.options .notice,
+.options #backupPreview:not(:empty) {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--selected);
+}
+
+.options .notice,
+.options .button-row + .hint {
+  margin-top: 12px;
+}
+
+.options .file-field {
+  max-width: 440px;
+  margin-bottom: 12px;
+}
+
+.options #backupPreview:empty {
+  display: none;
+}
+
+.options code,
+.options [role="status"] {
+  overflow-wrap: anywhere;
+}

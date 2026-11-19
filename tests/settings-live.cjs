@@ -1,0 +1,52 @@
+const assert = require('node:assert/strict');
+const {readFileSync} = require('node:fs');
+const {test} = require('node:test');
+const vm = require('node:vm');
+
+test('saves independent settings changes and sends the latest layout to open tabs', async () => {
+  const messages = [];
+  const broadcasts = [];
+  let change;
+  let settings = {theme: 'dark'};
+  const extensionURL = path => 'chrome-extension://kagenote/' + path;
+  const chrome = {
+    runtime: {
+      id: 'kagenote',
+      getURL: extensionURL,
+      onMessage: {addListener: listener => messages.push(listener)},
+      onInstalled: {addListener() {}},
+    },
+    storage: {
+      onChanged: {addListener: listener => { change = listener; }},
+      local: {
+        get: async () => ({settings}),
+        async set(next) {
+          settings = next.settings;
+          change({settings: {newValue: settings}}, 'local');
+        },
+      },
+    },
+    tabs: {
+      query: async () => [{id: 7}],
+      sendMessage: async (id, message) => broadcasts.push({id, message}),
+    },
+    action: {onClicked: {addListener() {}}},
+    commands: {onCommand: {addListener() {}}},
+  };
+  vm.runInNewContext(readFileSync('src/background.js', 'utf8').replace("importScripts('workspace-files.js');", () => readFileSync('src/workspace-files.js', 'utf8')), {chrome, console});
+  const sender = {id: chrome.runtime.id, url: extensionURL('src/options.html')};
+  function save(name, value) {
+    return new Promise(resolve => {
+      const message = {target: 'worker', op: 'update-setting', name, value};
+      for (const listener of messages) listener(message, sender, resolve);
+    });
+  }
+
+  const updates = await Promise.all([save('side', 'left'), save('verticalPosition', 'bottom')]);
+  assert(updates.every(update => update.ok));
+  assert.deepEqual({...settings}, {theme: 'dark', side: 'left', verticalPosition: 'bottom'});
+  assert.equal(broadcasts.at(-1).id, 7);
+  assert.equal(broadcasts.at(-1).message.settings.side, 'left');
+  assert.equal(broadcasts.at(-1).message.settings.verticalPosition, 'bottom');
+  assert.equal(broadcasts.at(-1).message.settings.theme, 'dark');
+});

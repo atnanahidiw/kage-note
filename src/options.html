@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KageNote Options</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body class="options">
+  <main>
+    <header class="options-title">
+      <img src="icons/icon48.png" alt="" width="40" height="40">
+      <h1>KageNote Options</h1>
+    </header>
+
+    <section class="settings-card" aria-labelledby="folder-title">
+      <h2 id="folder-title">Notes folder</h2>
+      <p>Choose where KageNote saves your Markdown files and revision history. Reconnect the folder if the browser asks for permission again.</p>
+      <p class="hint">After an update, use Reconnect folder if access is lost. If your browser offers “Allow on every visit,” choose it to keep access between sessions.</p>
+      <div class="button-row">
+        <button id="choose" type="button">Choose folder</button>
+        <button id="reconnect" type="button">Reconnect folder</button>
+        <span id="folder" role="status"></span>
+      </div>
+      <p id="folderPickerHelp" class="notice" hidden>Folder access is unavailable in this browser. In Brave, open <code>brave://flags/#file-system-access-api</code>, set <strong>File System Access API</strong> to <strong>Enabled</strong>, then relaunch Brave. If the flag is unavailable, use desktop Chrome for folder-backed notes.</p>
+      <p class="hint">For private windows, enable <strong>Allow in incognito</strong> in extension details. Private notes stay in the same folder after the window closes.</p>
+    </section>
+
+    <div id="preferences" class="settings-card" role="group" aria-labelledby="preferences-title">
+      <h2 id="preferences-title">Preferences</h2>
+
+      <fieldset disabled>
+        <legend>Panel and appearance</legend>
+        <div class="field-grid">
+          <label>Side
+            <select id="side"><option value="right">Right</option><option value="left">Left</option></select>
+          </label>
+          <label>Vertical position
+            <select id="verticalPosition"><option value="top">Top</option><option value="bottom">Bottom</option></select>
+          </label>
+          <label>Width (px)
+            <input id="width" type="number" min="280" max="600">
+          </label>
+          <label>Theme
+            <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset disabled aria-describedby="trigger-help">
+        <legend>Pointer triggers</legend>
+        <p id="trigger-help" class="hint">Select the edges or corners that open the panel. Clear all positions to open it without hovering.</p>
+        <div id="zones" class="trigger-grid">
+          <label><input type="checkbox" value="top-left">Top left</label>
+          <label><input type="checkbox" value="top-center">Top center</label>
+          <label><input type="checkbox" value="top-right">Top right</label>
+          <label><input type="checkbox" value="middle-left">Middle left</label>
+          <label class="middle-right"><input type="checkbox" value="middle-right">Middle right</label>
+          <label><input type="checkbox" value="bottom-left">Bottom left</label>
+          <label><input type="checkbox" value="bottom-center">Bottom center</label>
+          <label><input type="checkbox" value="bottom-right">Bottom right</label>
+        </div>
+        <div class="field-grid">
+          <label>Trigger depth (px)
+            <input id="depth" type="number" min="2" max="32">
+          </label>
+          <label>Trigger length (px)
+            <input id="length" type="number" min="16" max="200">
+          </label>
+          <label>Hover delay (ms)
+            <input id="hover" type="number" min="0" max="5000">
+          </label>
+          <label>Hide delay (ms)
+            <input id="hide" type="number" min="0" max="5000">
+          </label>
+        </div>
+        <p class="hint">If triggers are unavailable, check site access in extension details. Local pages require <strong>Allow access to file URLs</strong>.</p>
+      </fieldset>
+
+      <fieldset disabled aria-describedby="chord-help">
+        <legend>Keyboard shortcuts</legend>
+        <div class="button-row align-end">
+          <label class="chord-field">Page shortcut
+            <input id="chord" type="text" placeholder="k n" autocomplete="off" spellcheck="false">
+          </label>
+          <button id="record" type="button">Record chord</button>
+        </div>
+        <p id="chord-help" class="hint">Hold two different letters together to toggle the panel.</p>
+        <p id="chordStatus" role="status"></p>
+        <p id="binding"></p>
+        <p class="hint">Change the browser command at <code>chrome://extensions/shortcuts</code>.</p>
+      </fieldset>
+
+      <fieldset disabled aria-describedby="history-interval-help">
+        <legend>Revision history</legend>
+        <div class="field-grid">
+          <label>Interval (hours)
+            <input id="historyHours" type="number" min="0" max="999" step="1">
+          </label>
+          <label>Interval (minutes)
+            <input id="historyMinutes" type="number" min="0" max="55" step="5">
+          </label>
+          <label>Revisions kept per workspace
+            <input id="retention" type="number" min="1" max="1000">
+          </label>
+        </div>
+        <p id="history-interval-help" class="hint">Edits within the interval share one history checkpoint. Notes still autosave as you type. Set both fields to 0 to keep each save in history.</p>
+      </fieldset>
+
+      <p id="status" class="save-row" role="status">Changes save automatically.</p>
+    </div>
+
+    <section class="settings-card" aria-labelledby="backup-title">
+      <h2 id="backup-title">Restore a backup</h2>
+      <p>Choose a backup to review its contents. Restore it into an empty folder, which becomes the active notes folder. Save or export open drafts before switching folders.</p>
+      <label class="file-field">KageNote backup (JSON)
+        <input id="backupFile" type="file" accept="application/json,.json">
+      </label>
+      <pre id="backupPreview"></pre>
+      <div class="button-row">
+        <button id="restoreBackup" type="button" disabled>Restore into empty folder</button>
+        <span id="backupStatus" role="status"></span>
+      </div>
+    </section>
+  </main>
+  <script src="workspace-files.js"></script>
+  <script src="backup.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>
