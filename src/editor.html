@@ -94,8 +94,11 @@
     <p id="historyStatus" role="status" hidden></p>
     <div id="revisions" role="group" aria-label="Saved revisions"></div>
     <div id="historyReview" role="region" aria-label="Revision comparison" tabindex="0" hidden>
-      <pre id="changes" aria-label="Changes from the selected revision to the current note"></pre>
-      <details id="revisionText">
+      <details id="revisionDiff" name="history-view" open>
+        <summary id="comparisonLabel"></summary>
+        <pre id="changes" aria-labelledby="comparisonLabel"></pre>
+      </details>
+      <details name="history-view">
         <summary>Revision text</summary>
         <pre id="old"></pre>
       </details>
@@ -108,4 +111,4 @@
   </div>
 </dialog>
 
-<script src="vendor/codemirror.js"></script><script src="note-input.js"></script><script src="markdown.js"></script><script src="vendor/jsdiff.js"></script><script src="line-diff.js"></script><script src="history-diff.js"></script><script src="editor.js"></script></body></html>
+<script src="vendor/codemirror.js"></script><script src="workspace-files.js"></script><script src="note-input.js"></script><script src="markdown.js"></script><script src="vendor/jsdiff.js"></script><script src="line-diff.js"></script><script src="history-diff.js"></script><script src="editor.js"></script></body></html>

@@ -56,14 +56,14 @@ Options should allow one or more positions, or none for keyboard-only mode. Sele
 | Panel side | Right | Left or right. |
 | Vertical position | Top | Top or bottom. |
 | Panel width | 360 CSS px | Resize between 280 and 600 px, capped at the viewport width. |
-| Pointer triggers | Middle-right only | Any combination of the eight positions, or disabled. |
+| Pointer triggers | Top center only | Any combination of the eight positions, or disabled. |
 | Trigger geometry | 18 px deep, 128 px along the edge | Adjustable depth and length; overlapping zones are combined. |
 | Hover delay | 200 ms | Adjustable to reduce accidental opening. |
 | Auto-hide delay | 600 ms | Adjustable; applies when the pointer leaves the panel and the note has no focus. |
 | Page shortcut | `K+N` chord | Record another chord in Options; reject unsupported combinations. |
 | Browser command | `Alt+Shift+N` (`Option+Shift+N` on macOS) | Configure through `chrome://extensions/shortcuts`. |
 | Autosave delay | 500 ms after the last edit | Flush on space changes and deliberate hiding. |
-| Spaces | Hokage, Kazekage, Mizukage, Raikage, Tsuchikage | Five workspaces are always available. Click the title to rename the active workspace. |
+| Spaces | Shodaime, Nidaime, Sandaime, Yondaime, Godaime | Five workspaces are always available. Click the title to rename the active workspace. |
 | History interval | 5 minutes | Set hours and minutes in five-minute increments. Set both to 0 for one checkpoint per save. |
 | History retention | Latest 100 revisions per space | Configurable; history is stored in files alongside notes. |
 | Theme | Follow the system | Light or dark. |
@@ -113,7 +113,7 @@ Advance the save revision on each content change for conflict detection. Group a
 
 The History view should provide:
 
-- A newest-first revision list with local date/time and a short change summary, with up to five visible rows before scrolling.
+- A newest-first list of revisions with line changes, numbered consecutively from the oldest retained revision, with local date/time, a short change summary, and up to five visible rows before scrolling.
 - Added and removed lines, with labels as well as color.
 - The complete selected revision as plain text in a collapsed section.
 - A **Back** button that returns to the workspace menu.

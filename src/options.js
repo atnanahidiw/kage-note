@@ -3,22 +3,37 @@ const hasDirectoryPicker = typeof window.showDirectoryPicker === 'function';
 const directoryPickerError = 'Folder access is unavailable. See the browser instructions under Notes folder.';
 $('#folderPickerHelp').hidden = hasDirectoryPicker;
 $('#choose').disabled = !hasDirectoryPicker;
-$('#reconnect').disabled = !hasDirectoryPicker;
+const reconnect = $('#reconnect');
+reconnect.disabled = true;
+let folderHandle;
 function pickDirectory() {
   if (!hasDirectoryPicker) throw new Error(directoryPickerError);
   return window.showDirectoryPicker({mode: 'readwrite'});
 }
 function db(){return new Promise((resolve,reject)=>{const r=indexedDB.open('kagenote',1);r.onupgradeneeded=()=>r.result.createObjectStore('handles');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}async function get(){const d=await db();return new Promise((resolve,reject)=>{const r=d.transaction('handles').objectStore('handles').get('directory');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}async function put(h){const d=await db();return new Promise((resolve,reject)=>{const t=d.transaction('handles','readwrite');t.objectStore('handles').put(h,'directory');t.oncomplete=resolve;t.onerror=()=>reject(t.error);});}
-async function showFolder() {
-  const h = await get();
+async function showFolder(reconnected = false) {
+  const h = folderHandle;
+  reconnect.disabled = !hasDirectoryPicker || !h;
   if (!h) { $('#folder').textContent = 'No folder selected.'; return; }
   const permission = await h.queryPermission({mode: 'readwrite'});
-  $('#folder').textContent = permission === 'granted'
-    ? `Connected: ${h.name}`
-    : `Not connected: ${h.name}. Reconnect the folder to save notes.`;
+  if (permission !== 'granted') {
+    $('#folder').textContent = `Not connected: ${h.name}. Reconnect the folder to save notes.`;
+    return;
+  }
+  const result = await chrome.runtime.sendMessage({target: 'worker', op: 'check-folder', reconnected});
+  if (!result?.ok) throw Error(result?.error || 'Could not check the notes folder.');
+  $('#folder').textContent = `Connected: ${h.name}`;
 }
-$('#choose').onclick=async()=>{try{const h=await pickDirectory();await put(h);await showFolder();}catch(e){$('#folder').textContent=e.message;}};
-$('#reconnect').onclick=async()=>{try{const h=await get();if(!h)throw Error('Choose a folder first.');await h.requestPermission({mode:'readwrite'});await showFolder();}catch(e){$('#folder').textContent=e.message;}};
+$('#choose').onclick=async()=>{try{const h=await pickDirectory();await put(h);folderHandle=h;await showFolder();}catch(e){$('#folder').textContent=e.message;}};
+reconnect.onclick = async () => {
+  try {
+    // Request permission directly from the click, before any IndexedDB work.
+    const permission = await folderHandle.requestPermission({mode: 'readwrite'});
+    await showFolder(permission === 'granted');
+  } catch (error) {
+    $('#folder').textContent = error.message;
+  }
+};
 window.addEventListener('focus', () => showFolder().catch(error => { $('#folder').textContent = error.message; }));
 
 const numericSettings = {
@@ -86,7 +101,10 @@ async function loadPreferences() {
   showPreferences(result.value);
 }
 loadPreferences().catch(error => { $('#status').textContent = error.message; });
-showFolder().catch(error => { $('#folder').textContent = error.message; });
+get().then(handle => {
+  folderHandle = handle;
+  return showFolder();
+}).catch(error => { $('#folder').textContent = error.message; });
 
 
 let backup=null, backupSelection=0;
@@ -126,6 +144,7 @@ $('#restoreBackup').onclick = async () => {
       }
     }
     await put(folder);
+    folderHandle = folder;
     await pendingSettings;
     await chrome.storage.local.set({settings: selected.settings});
     await loadPreferences();

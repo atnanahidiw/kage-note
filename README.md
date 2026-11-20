@@ -6,7 +6,7 @@ KageNote is a Chrome extension for quick Markdown notes. The panel starts hidden
 
 1. Open `chrome://extensions`, enable **Developer mode**, and select **Load unpacked**. Choose this directory.
 2. Open KageNote’s Options and choose a folder, for example a new folder named KageNote. If the browser later asks you to grant permission again, use **Reconnect folder**.
-3. Open a supported webpage. Hover over the middle-right edge, hold **K** and **N** together to toggle the panel, or click the toolbar button. The panel auto-hides after the pointer leaves and the note no longer has focus. To toggle while the note is focused, click the webpage first or press Esc to close. On restricted pages, the toolbar or browser command opens a standalone editor.
+3. Open a supported webpage. Hover over the center of the top edge, hold **K** and **N** together to toggle the panel, or click the toolbar button. The panel auto-hides after the pointer leaves and the note no longer has focus. To toggle while the note is focused, click the webpage first or press Esc to close. On restricted pages, the toolbar or browser command opens a standalone editor.
 4. Use the arrows to switch between five workspaces. Click the current title to rename it. Notes autosave as you type. Use the eye icon for Markdown preview and the menu icon for History, iCloud conflicts, and Options. Restore a backup from Options into an empty folder. This activates the restored folder and applies its settings.
 5. For private windows or local files, enable **Allow in incognito** or **Allow access to file URLs** in extension details. Incognito notes persist in the same selected folder as regular notes.
 
@@ -14,13 +14,15 @@ When updating an unpacked extension, keep using the same installed extension and
 
 The panel is two-thirds of the viewport height. Options controls its side, top or bottom position, and width, plus hover zones and timings, page chord, theme, and history interval and retention. Settings save automatically and apply to open tabs. Set the browser command at `chrome://extensions/shortcuts`.
 
-The default workspaces are **Hokage**, **Kazekage**, **Mizukage**, **Raikage**, and **Tsuchikage**. Hokage starts with an editable Markdown example if the first workspace is empty and has no prior revisions. You can clear it whenever you like.
+The default workspaces are **Shodaime**, **Nidaime**, **Sandaime**, **Yondaime**, and **Godaime**. On first setup, Shodaime starts with the example from `src/placeholder.md`. Edit that file to change the starter for new workspaces, or edit `Shodaime.md` in your notes folder to change the existing note.
 
 Use the arrows in the editor gutter to fold or unfold Markdown heading sections. Preview opens parent sections so all heading levels are visible and starts with sections without subheadings folded. Click a heading or its arrow to toggle its text and any subheadings. Empty sections show an inactive right arrow. Folding changes the view only.
 
 ### Folder access in Brave
 
 If the folder picker is unavailable, open `brave://flags/#file-system-access-api` in Brave, set **File System Access API** to **Enabled**, and relaunch. Return to KageNote Options and choose the notes folder. If your Brave build does not offer the flag, use desktop Chrome for folder-backed notes. See [Brave’s test plan](https://github.com/brave/brave-browser/issues/18979).
+
+If folder access ends when you close Options, reopen Options and use **Reconnect folder** on the remembered folder. Choose **Allow on every visit** if your browser offers it. When Brave offers only temporary access, leave Options open while you edit or use a Chrome profile that offers persistent access. With iCloud Drive, use **Keep Downloaded** in Finder or **Always keep on this device** in Windows File Explorer if the folder or files are available only online.
 
 By default, autosaves within five minutes share one history checkpoint. Change the interval under **Options → Revision history** using the hours and minutes fields. Set both to 0 to keep each save in history.
 

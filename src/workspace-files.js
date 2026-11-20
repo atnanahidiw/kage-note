@@ -1,4 +1,4 @@
-const workspaceTitles = ['Hokage', 'Kazekage', 'Mizukage', 'Raikage', 'Tsuchikage'];
+const workspaceTitles = ['Shodaime', 'Nidaime', 'Sandaime', 'Yondaime', 'Godaime'];
 const metadataSuffix = '.workspace.json';
 const metadataFile = stem => `.${stem}${metadataSuffix}`;
 

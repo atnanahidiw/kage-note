@@ -17,10 +17,10 @@
     <section class="settings-card" aria-labelledby="folder-title">
       <h2 id="folder-title">Notes folder</h2>
       <p>Choose where KageNote saves your Markdown files and revision history. Reconnect the folder if the browser asks for permission again.</p>
-      <p class="hint">After an update, use Reconnect folder if access is lost. If your browser offers “Allow on every visit,” choose it to keep access between sessions.</p>
+      <p class="hint">If access ends when you close Options, reopen it and click Reconnect folder. Choose “Allow on every visit” if offered. If your browser only grants temporary access, keep Options open while editing.</p>
       <div class="button-row">
         <button id="choose" type="button">Choose folder</button>
-        <button id="reconnect" type="button">Reconnect folder</button>
+        <button id="reconnect" type="button" disabled>Reconnect folder</button>
         <span id="folder" role="status"></span>
       </div>
       <p id="folderPickerHelp" class="notice" hidden>Folder access is unavailable in this browser. In Brave, open <code>brave://flags/#file-system-access-api</code>, set <strong>File System Access API</strong> to <strong>Enabled</strong>, then relaunch Brave. If the flag is unavailable, use desktop Chrome for folder-backed notes.</p>

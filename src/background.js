@@ -1,34 +1,6 @@
 importScripts('workspace-files.js', 'vendor/jsdiff.js', 'line-diff.js');
 
-const defaults = {side:'right',verticalPosition:'top',width:360,zones:['middle-right'],hover:200,hide:600,chord:['k','n'],depth:18,length:128,retention:100,historyHours:0,historyMinutes:5,theme:'system'};
-const starterNote = [
-  '# Welcome to KageNote',
-  '',
-  'Use this space for **quick notes**, ideas, and things to come back to.',
-  'Click the eye icon to preview this Markdown. You can edit or clear this example.',
-  '',
-  '## Today',
-  '',
-  '- [x] Open my first workspace',
-  '- [ ] Write down one useful idea',
-  '- [ ] Save a link to revisit',
-  '',
-  '> A short note now is easier to find than a thought you have to remember.',
-  '',
-  '| Topic | Note |',
-  '| --- | --- |',
-  '| Idea | Try a new reading list |',
-  '| Next step | Pick the first item |',
-  '',
-  'Use inline `code` for commands or a fenced block for a snippet:',
-  '',
-  '```text',
-  'capture → organize → revisit',
-  '```',
-  '',
-  'More examples in the [Markdown formatting guide](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax).',
-  '',
-].join('\n');
+const defaults = {side:'right',verticalPosition:'top',width:360,zones:['top-center'],hover:200,hide:600,chord:['k','n'],depth:18,length:128,retention:100,historyHours:0,historyMinutes:5,theme:'system'};
 let queue=Promise.resolve();
 function db(){return new Promise((resolve,reject)=>{const r=indexedDB.open('kagenote',1);r.onupgradeneeded=()=>r.result.createObjectStore('handles');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
 async function directory(){const d=await db();const h=await new Promise((resolve,reject)=>{const r=d.transaction('handles').objectStore('handles').get('directory');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});if(!h||await h.queryPermission({mode:'readwrite'})!=='granted')throw Error('Choose or reconnect the folder in Options.');return h;}
@@ -190,7 +162,12 @@ async function readWorkspaces(directory) {
 async function finishInitialization(directory, metadata) {
   const filename = noteFile(metadata.stem);
   const existing = await read(directory, filename, null);
-  const content = existing || (metadata.position === 0 ? starterNote : '');
+  let content = existing ?? '';
+  if (!content && metadata.position === 0) {
+    const response = await fetch(chrome.runtime.getURL('src/placeholder.md'), {cache: 'no-store'});
+    if (!response.ok) throw Error('Could not load the starter Markdown file.');
+    content = await response.text();
+  }
   if (existing !== content) await write(directory, filename, content);
   metadata.space.headHash = await hash(content);
   delete metadata.initializing;
@@ -261,6 +238,21 @@ async function recover(directory, metadata) {
 
 function entry(space, revision, newer, older, time) {
   return {spaceId: space.id, parent: revision, revision, time, diff: diff(newer, older)};
+}
+
+function historyWithoutNoops(history) {
+  const changes = [];
+  let fromRevision;
+  for (const checkpoint of history) {
+    if (!diffEdits(checkpoint.diff).some(edit => edit.remove || edit.insert.length)) {
+      fromRevision ??= checkpoint.fromRevision ?? checkpoint.revision + 1;
+      continue;
+    }
+    // Skipping a checkpoint with identical text only changes the source revision.
+    changes.push(fromRevision === undefined ? checkpoint : {...checkpoint, fromRevision});
+    fromRevision = undefined;
+  }
+  return changes;
 }
 
 function isNumberedCopy(name, stem, suffix) {
@@ -358,11 +350,11 @@ async function commit(d, current, content, forceCheckpoint = false) {
       history.unshift(checkpoint);
     }
   }
-  history.splice(Math.max(1, Math.min(1000, settings.retention)));
+  const retainedHistory = historyWithoutNoops(history).slice(0, Math.max(1, Math.min(1000, settings.retention)));
   metadata.pending = {
     revision: oldRevision, nextRevision: revision, oldHash: digest,
     newHash: await hash(content), time,
-    forward: diff(current.content, content), history, detachedHistory,
+    forward: diff(current.content, content), history: retainedHistory, detachedHistory,
   };
   await saveMetadata(d, metadata);
   await recover(d, metadata);
@@ -387,10 +379,11 @@ async function operate(m) {
         }
         const canBridge = current.external && current.previous !== null;
         const history = canBridge
-          ? [entry(space, space.revision, current.content, current.previous, new Date().toISOString()), ...current.history].slice(0, 1000)
+          ? [entry(space, space.revision, current.content, current.previous, new Date().toISOString()), ...current.history]
           : current.history;
         const metadata = {...space, headHash: current.digest, revision: space.revision + (canBridge ? 1 : 0)};
-        spaces.push({space: metadata, content: current.content, history, detachedHistory});
+        spaces.push({space: metadata, content: current.content,
+          history: historyWithoutNoops(history).slice(0, 1000), detachedHistory});
       }
       return {format: 'kagenote-backup', version: 1, exportedAt: new Date().toISOString(),
         spaces, settings: {...defaults, ...(await chrome.storage.local.get('settings')).settings}};
@@ -402,9 +395,9 @@ async function operate(m) {
   const current = await snapshot(d, metadata, m.base);
   switch (m.op) {
     case 'read':
-      return {space, content: current.content, history: m.includeHistory === false ? undefined : current.external ? (current.previous === null ? [] : [
+      return {space, content: current.content, history: m.includeHistory === false ? undefined : historyWithoutNoops(current.external ? (current.previous === null ? [] : [
           entry(space, space.revision, current.content, current.previous, new Date().toISOString()), ...current.history
-        ]) : current.history,
+        ]) : current.history),
         hasFileConflicts: m.includeHistory === false
           ? (await fileCopies(d, workspaces, metadata)).some(file => !file.reviewed) : undefined,
         external: current.external, historyUnavailable: current.external && current.previous === null};
@@ -519,6 +512,22 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   };
   if (message.op === 'settings') {
     return respond(chrome.storage.local.get('settings').then(({settings}) => ({...defaults, ...settings})));
+  }
+  if (message.op === 'check-folder' && sender.url === chrome.runtime.getURL('src/options.html')) {
+    return respond((async () => {
+      const folder = await directory();
+      try {
+        await folder.keys().next();
+      } catch (error) {
+        if (error.name === 'NotFoundError' || error.name === 'NotReadableError') {
+          throw Error('The notes folder is unavailable. If it is in iCloud Drive, keep it downloaded on this device.');
+        }
+        throw error;
+      }
+      if (message.reconnected === true) {
+        chrome.runtime.sendMessage({target: 'views', type: 'folder-reconnected'}).catch(() => {});
+      }
+    })());
   }
   if (sender.url?.split('?')[0] !== chrome.runtime.getURL('src/editor.html')) {
     reply({ok: false, error: 'Untrusted sender.'});

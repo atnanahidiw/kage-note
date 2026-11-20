@@ -50,7 +50,7 @@ function label() {
   const space = spaces[current];
   const title = $('#space');
   title.textContent = draftTitle && (!draftTitle.id || draftTitle.id === space?.id)
-    ? draftTitle.title : space?.title ?? 'Hokage';
+    ? draftTitle.title : space?.title ?? workspaceTitles[0];
   title.disabled = switching;
   title.title = `Rename ${title.textContent}`;
   $('#prev').disabled = $('#next').disabled = switching || spaces.length < 2;
@@ -263,7 +263,7 @@ function finishTitleEdit(commit = true) {
   titleButton.hidden = false;
   if (!commit || !title) return false;
   const space = spaces[current];
-  if (title === (space?.title ?? 'Hokage')) {
+  if (title === (space?.title ?? workspaceTitles[0])) {
     draftTitle = null;
     label();
     return false;
@@ -304,6 +304,17 @@ function setPreview(show) {
 }
 $('#preview').onclick = () => setPreview($('#render').hidden);
 
+const historySections = [...document.querySelectorAll('#historyReview > details')];
+for (const section of historySections) {
+  section.querySelector('summary').addEventListener('click', event => {
+    if (!section.open) return;
+    event.preventDefault();
+    const other = historySections.find(candidate => candidate !== section);
+    other.open = true;
+    other.querySelector('summary').focus();
+  });
+}
+
 $('#history').onclick = async () => {
   $('#menuDialog').close();
   const id = spaces[current]?.id;
@@ -317,8 +328,7 @@ $('#history').onclick = async () => {
     revisions.scrollTop = 0;
     const review = $('#historyReview');
     review.hidden = true;
-    const revisionText = $('#revisionText');
-    revisionText.open = false;
+    $('#revisionDiff').open = true;
     const historyStatus = $('#historyStatus');
     historyStatus.textContent = view.historyUnavailable
       ? 'The previous file contents are unavailable. The next save archives the older diffs.'
@@ -332,9 +342,9 @@ $('#history').onclick = async () => {
       const edits = diffEdits(entry.diff);
       let summary = '';
       if (edits.length > 1) summary = ` · ${edits.length} changed regions`;
-      if (!edits.length) summary = ' · No line changes';
       button.type = 'button';
-      button.textContent = `Revision ${entry.revision} · ${new Date(entry.time).toLocaleString()}${summary}`;
+      const revisionLabel = `Revision ${historyEntries.length - index}`;
+      button.textContent = `${revisionLabel} · ${new Date(entry.time).toLocaleString()}${summary}`;
       button.setAttribute('aria-pressed', 'false');
       button.onclick = () => {
         let content = historyCurrent;
@@ -343,6 +353,7 @@ $('#history').onclick = async () => {
         revisions.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
         button.setAttribute('aria-pressed', 'true');
         $('#restore').disabled = dirty || selected.content === base;
+        $('#comparisonLabel').textContent = `${revisionLabel} → Current note on disk`;
         renderHistoryDiff($('#changes'), selected.content, historyCurrent);
         $('#old').textContent = selected.content;
         review.hidden = false;
@@ -369,7 +380,23 @@ $('#historyDialog').addEventListener('close', event => {
   selected = null;
   for (const id of ['#revisions', '#changes', '#old']) $(id).replaceChildren();
 });
-$('#restore').onclick=()=>{if(selected===null)return;if(dirty){message('Save your draft before restoring a revision.');$('#historyDialog').close();return;}if(selected.spaceId!==spaces[current]?.id||selected.revision!==revision){message('The note changed. Reopen history before restoring.');$('#historyDialog').close();return;}text.value=selected.content;dirty=text.value!==base;$('#historyDialog').close();save(true);};$('#dismiss').onclick=()=>$('#historyDialog').close();chrome.runtime.onMessage.addListener(m=>{if(m.target==='views'&&m.type==='changed'){if(!dirty&&!saving)load();else if(dirty&&m.id===spaces[current]?.id)setStatus('Another view changed this space; your draft is preserved.', 'alert');}});refreshTimer = setInterval(async () => {
+$('#restore').onclick=()=>{if(selected===null)return;if(dirty){message('Save your draft before restoring a revision.');$('#historyDialog').close();return;}if(selected.spaceId!==spaces[current]?.id||selected.revision!==revision){message('The note changed. Reopen history before restoring.');$('#historyDialog').close();return;}text.value=selected.content;dirty=text.value!==base;$('#historyDialog').close();save(true);};$('#dismiss').onclick=()=>$('#historyDialog').close();chrome.runtime.onMessage.addListener(message => {
+  if (message.target !== 'views') return;
+  if (message.type === 'folder-reconnected') {
+    if (!visible || closing || switching || contextLost) return;
+    if (dirty && loadedId) {
+      if (!composing && !conflict) save();
+    } else {
+      load();
+    }
+  } else if (message.type === 'changed') {
+    if (!dirty && !saving) load();
+    else if (dirty && message.id === spaces[current]?.id) {
+      setStatus('Another view changed this space; your draft is preserved.', 'alert');
+    }
+  }
+});
+refreshTimer = setInterval(async () => {
   if (contextLost || !visible || closing || switching || saving || refreshing || (dirty && loadedId)) return;
   refreshing = true;
   try {

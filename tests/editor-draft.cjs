@@ -20,7 +20,8 @@ async function verifyDraftAndClose(sessionAvailable) {
     return elements.get(selector);
   }
   let connected = false;
-  const space = {id: 'one', title: 'Hokage', revision: 0};
+  let receive;
+  const space = {id: 'one', title: 'Shodaime', revision: 0};
   const writes = [];
   const warnings = [];
   const window = {addEventListener() {}};
@@ -38,12 +39,16 @@ async function verifyDraftAndClose(sessionAvailable) {
     console: {warn: (...args) => warnings.push(args)},
     chrome: {
       runtime: {
-        onMessage: {addListener() {}},
+        onMessage: {addListener(listener) { receive = listener; }},
         async sendMessage(message) {
           if (message.op === 'settings') return {ok: true, value: {theme: 'system'}};
           if (!connected) return {ok: false, error: 'Choose or reconnect the folder in Options.'};
           if (message.op === 'list') return {ok: true, value: [space]};
           if (message.op === 'read') return {ok: true, value: {space, content: 'Saved note'}};
+          if (message.op === 'save') {
+            writes.push(message);
+            return {ok: true, value: {space: {...space, revision: 1}, changed: true}};
+          }
           if (message.op === 'view-state') {
             writes.push(message);
             if (!sessionAvailable) throw Error('The message port closed before a response was received.');
@@ -56,6 +61,7 @@ async function verifyDraftAndClose(sessionAvailable) {
       storage: {onChanged: {addListener() {}}},
     },
   });
+  vm.runInContext(readFileSync('src/workspace-files.js', 'utf8'), context);
   vm.runInContext(readFileSync('src/note-input.js', 'utf8'), context);
   vm.runInContext(readFileSync('src/editor.js', 'utf8'), context);
   await vm.runInContext('visible = true; load()', context);
@@ -73,7 +79,7 @@ async function verifyDraftAndClose(sessionAvailable) {
   titleInput.value = 'Discard this title';
   titleInput.onkeydown({key: 'Escape', preventDefault() {}, stopPropagation() {}});
   assert.equal(titleInput.hidden, true);
-  assert.equal(titleButton.textContent, 'Hokage');
+  assert.equal(titleButton.textContent, 'Shodaime');
 
   titleButton.onclick();
   titleInput.value = 'My draft title';
@@ -99,6 +105,14 @@ async function verifyDraftAndClose(sessionAvailable) {
   assert.deepEqual(writes.map(write => write.op), ['rename']);
   element('#useRemote').onclick();
   assert.equal(element('#status').dataset.state, 'success');
+  connected = false;
+  element('#text').value = 'Save after reconnect';
+  element('#text').input();
+  assert.equal(await vm.runInContext('save()', context), false);
+  connected = true;
+  receive({target: 'views', type: 'folder-reconnected'});
+  assert.equal(await vm.runInContext('saving', context), true);
+  assert.equal(writes.at(-1).content, 'Save after reconnect');
   await vm.runInContext('closePanel()', context);
   assert.equal(parentMessages.at(-1), 'kagenote-close');
   assert.equal(writes.at(-1).state.active, 'one');

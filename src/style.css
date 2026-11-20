@@ -420,7 +420,7 @@ article { overflow-wrap: anywhere; }
   background: var(--paper);
   border: 0;
   border-radius: 10px;
-  box-shadow: 0 12px 32px #0003;
+  box-shadow: 0 12px 32px #6665;
   font: 14px/1.45 Roboto, system-ui, sans-serif;
 }
 
@@ -619,7 +619,7 @@ article { overflow-wrap: anywhere; }
 }
 
 .editor .material-dialog :is(#changes, #old) {
-  margin: 12px 0 0;
+  margin: 4px 0 0;
   padding: 12px;
   border-radius: 12px;
   background: var(--dialog-field);
@@ -633,11 +633,11 @@ article { overflow-wrap: anywhere; }
 .editor #changes .removed { background: #f9dedc; }
 .editor #changes .hunk { background: #f2f2f2; }
 
-.editor #revisionText {
+.editor #historyReview > details {
   margin-block-start: 4px;
 }
 
-.editor #revisionText summary {
+.editor #historyReview summary {
   width: fit-content;
   padding: 4px 6px;
   border-radius: 4px;
@@ -645,11 +645,7 @@ article { overflow-wrap: anywhere; }
   cursor: pointer;
 }
 
-.editor .material-dialog #old {
-  margin-block-start: 4px;
-}
-
-.editor #revisionText summary:hover {
+.editor #historyReview summary:hover {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
