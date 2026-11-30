@@ -1,4 +1,8 @@
-# KageNote
+# 🥷 KageNote
+
+[![Microsoft Edge Add-ons](https://img.shields.io/badge/Microsoft_Edge_Add--ons-Available-d7263d?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgZmlsbD0id2hpdGUiIGNsYXNzPSJiaSBiaS1icm93c2VyLWVkZ2UiIHZpZXdCb3g9IjAgMCAxNiAxNiI+IDxwYXRoIGQ9Ik05LjQ4MiA5LjM0MWMtLjA2OS4wNjItLjE3LjE1My0uMTcuMzA5IDAgLjE2Mi4xMDcuMzI1LjMuNDU2Ljg3Ny42MTMgMi41MjEuNTQgMi41OTIuNTM4aC4wMDJjLjY2NyAwIDEuMzItLjE4IDEuODk0LS41MTlBMy44NCAzLjg0IDAgMCAwIDE2IDYuODE5Yy4wMTgtMS4zMTYtLjQ0LTIuMjE4LS42NjYtMi42NjRsLS4wNC0uMDhDMTMuOTYzIDEuNDg3IDExLjEwNiAwIDggMEE4IDggMCAwIDAgLjQ3MyA1LjI5QzEuNDg4IDQuMDQ4IDMuMTgzIDMuMjYyIDUgMy4yNjJjMi44MyAwIDUuMDEgMS44ODUgNS4wMSA0Ljc5N2gtLjAwNHYuMDAyYzAgLjMzOC0uMTY4LjgzMi0uNDg3IDEuMjQ0bC4wMDYtLjAwNnoiLz4gPHBhdGggZD0iTS4wMSA3Ljc1M2E4LjE0IDguMTQgMCAwIDAgLjc1MyAzLjY0MSA4IDggMCAwIDAgNi40OTUgNC41NjQgNSA1IDAgMCAxLS43ODUtLjM3N2gtLjAxbC0uMTItLjA3NWE1LjUgNS41IDAgMCAxLTEuNTYtMS40NjNBNS41NDMgNS41NDMgMCAwIDEgNi44MSA1LjhsLjAxLS4wMDQuMDI1LS4wMTJjLjIwOC0uMDk4LjYyLS4yOTIgMS4xNjctLjI4NXEuMTk0LjAwMS4zODQuMDMzYTQgNCAwIDAgMC0uOTkzLS42OThsLS4wMS0uMDA1QzYuMzQ4IDQuMjgyIDUuMTk5IDQuMjYzIDUgNC4yNjNjLTIuNDQgMC00LjgyNCAxLjYzNC00Ljk5IDMuNDltMTAuMjYzIDcuOTEycS4xMzMtLjA0LjI2NS0uMDg0LS4xNTMuMDQ3LS4zMDcuMDg2eiIvPiA8cGF0aCBkPSJNMTAuMjI4IDE1LjY2N2E1IDUgMCAwIDAgLjMwMy0uMDg2bC4wODItLjAyNWE4LjAyIDguMDIgMCAwIDAgNC4xNjItMy4zLjI1LjI1IDAgMCAwLS4zMzEtLjM1cS0uMzIyLjE2OC0uNjYzLjI5NGE2LjQgNi40IDAgMCAxLTIuMjQzLjRjLTIuOTU3IDAtNS41MzItMi4wMzEtNS41MzItNC42NDRxLjAwMy0uMjAzLjA0Ni0uMzk5YTQuNTQgNC41NCAwIDAgMC0uNDYgNS44OThsLjAwMy4wMDVjLjMxNS40NDEuNzA3LjgyMSAxLjE1OCAxLjEyMWguMDAzbC4xNDQuMDljLjg3Ny41NSAxLjcyMSAxLjA3OCAzLjMyOC45OTYiLz4gPC9zdmc+)](https://microsoftedge.microsoft.com/addons/detail/kagenote/cpdidekibdkhafkgnbeikfpibolfjikn)
+[![Opera add-ons](https://img.shields.io/badge/Opera_add--ons-Available-d7263d?logo=opera&logoColor=white)](https://addons.opera.com/extensions/details/kagenote/)
+![Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-Coming_soon-555555?logo=chromewebstore&logoColor=white)
 
 KageNote is a browser extension for quick Markdown notes. It runs in Chromium-based desktop browsers, because it saves notes through the File System Access API. The panel starts hidden and opens at a configured viewport edge, with a keyboard chord, or from the toolbar. It shares five workspaces across windows in one browser profile.
 
@@ -49,4 +53,4 @@ If Finder shows an iCloud conflict, keep both versions to make them available as
 
 Run `node --test tests/*.cjs` from the extension directory. The automated checks cover stale saves, revision reconstruction, simulated interruptions, external edits, backup validation, and Markdown rendering. A headless Brave smoke test on macOS also verified extension loading and saving and reopening a note with browser file handles. The desktop browser acceptance checklist, including the native folder picker, incognito sharing, and cross-platform interaction, remains open.
 
-[Original brief](draft.txt) · [Requirements and acceptance checklist](requirements.md)
+[Requirements and acceptance checklist](requirements.md)
