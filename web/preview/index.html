@@ -1,0 +1,204 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="KageNote">
+<meta name="description" content="Read the Markdown notes you write in the KageNote browser extension on any device. Read-only, and your notes stay on that device.">
+<meta name="referrer" content="no-referrer">
+<title>KageNote</title>
+<link rel="icon" href="/src/icons/icon32.png"><link rel="apple-touch-icon" href="/src/icons/icon128.png">
+<!-- Same stylesheet, fonts and Markdown renderer as the browser extension. -->
+<link rel="stylesheet" href="/src/style.css">
+<style>
+  /* Phone-only fit: full dynamic viewport and safe areas. Everything else comes from style.css. */
+  .editor { height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .editor #space { cursor: default; }
+  .editor #text { font-size: max(16px, var(--note-size)); } /* stops iOS zooming on focus */
+</style>
+</head><body class="editor">
+<div class="note-surface">
+<header class="note-toolbar">
+  <button id="space" type="button" title="Workspace">KageNote</button>
+  <div class="toolbar-actions" role="group" aria-label="Workspace controls">
+    <button id="prev" type="button" aria-label="Previous workspace" title="Previous workspace">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+    </button>
+    <button id="next" type="button" aria-label="Next workspace" title="Next workspace">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+    </button>
+    <button id="preview" type="button" aria-label="Markdown preview" aria-pressed="true" title="Markdown preview">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+    </button>
+    <button id="menu" type="button" aria-label="Menu" aria-haspopup="dialog" title="Menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+  </div>
+</header>
+<textarea id="text" aria-label="Markdown note" readonly hidden></textarea>
+<article id="render" aria-label="Markdown preview"></article>
+</div>
+<footer class="note-footer"><p class="status-line" role="status"><span id="status">Loading…</span></p><button id="connectFolder" type="button" hidden>Open notes</button></footer>
+
+<dialog id="menuDialog" class="material-dialog" aria-labelledby="menuTitle">
+  <h2 id="menuTitle" class="dialog-heading">Menu</h2>
+  <div class="dialog-body menu-actions">
+    <button id="openNotes" type="button">Open notes</button>
+    <button id="help" type="button">How to open your notes</button>
+    <button id="clear" type="button">Clear notes from this device</button>
+  </div>
+  <form class="dialog-actions" method="dialog"><button>Close</button></form>
+</dialog>
+
+<dialog id="helpDialog" class="material-dialog" aria-labelledby="helpTitle">
+  <h2 id="helpTitle" class="dialog-heading">Open your notes</h2>
+  <div class="dialog-body">
+    <p>Choose <b>Open notes</b>, go to your KageNote folder in your synced drive (such as iCloud Drive, OneDrive or Dropbox), select all the files in it, then choose <b>Open</b>.</p>
+    <p>Notes are read on this device only and kept here until you open them again. This view is read-only; edit in the KageNote browser extension.</p>
+  </div>
+  <div class="dialog-actions">
+    <button id="backToMenu" class="dialog-back" type="button">Back</button>
+    <button id="helpClose" type="button">Close</button>
+  </div>
+</dialog>
+
+<input id="pick" type="file" multiple hidden>
+
+<script src="/src/workspace-files.js"></script><script src="/src/markdown.js"></script>
+<script>
+'use strict';
+// Read-only, client-only KageNote viewer. Notes come from the system file picker and are cached in localStorage.
+const $ = s => document.querySelector(s), KEY = 'kagenote-mobile', status = $('#status');
+let state = {spaces: [], current: 0, preview: true, time: null};
+
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } },
+  set() { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch { return false; } },
+};
+
+function setStatus(text, kind = 'neutral') { status.textContent = text; status.dataset.state = kind; }
+function syncedText() {
+  if (!state.time) return 'No notes on this device yet.';
+  const when = new Date(state.time).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'});
+  return `Opened ${when} · read-only`;
+}
+
+function render() {
+  const space = state.spaces[state.current];
+  const many = state.spaces.length > 1;
+  $('#space').textContent = space ? space.title : 'KageNote';
+  $('#prev').disabled = $('#next').disabled = !many;
+  $('#preview').disabled = !space;
+  $('#preview').setAttribute('aria-pressed', String(state.preview));
+  $('#connectFolder').hidden = !!space;
+  $('#text').hidden = !space || state.preview;
+  $('#render').hidden = !!space && !state.preview;
+  if (!space) {
+    markdown([
+      '**Read your KageNote notes on this device.**',
+      '',
+      '1. Choose **Open notes** below.',
+      '2. Go to your KageNote folder in your synced drive (iCloud Drive, OneDrive, Dropbox…).',
+      '3. Select all the files in the folder.',
+      '4. Choose **Open**.',
+      '',
+      'Your workspaces appear here. Use ‹ ›, the arrow keys or a swipe to switch between them.',
+      '',
+      '> Notes stay on this device and are kept until you open them again. This view is read-only; edit in the KageNote browser extension.',
+    ].join('\n'), $('#render'));
+  } else if (state.preview) {
+    markdown(space.content, $('#render'));
+  } else {
+    $('#text').value = space.content;
+  }
+}
+
+function move(step) {
+  const n = state.spaces.length;
+  if (n < 2) return;
+  state.current = (state.current + step + n) % n;
+  store.set(); render();
+  $('#render').scrollTop = $('#text').scrollTop = 0;
+}
+
+// Build workspaces from picked files. Metadata (.Name.workspace.json) is used for titles and order when present;
+// Mobile file pickers usually hide those dot-files, so fall back to the extension's default workspace order, then file name.
+async function load(files) {
+  const notes = new Map(), meta = new Map();
+  for (const file of files) {
+    if (/\.workspace\.json$/i.test(file.name)) {
+      try { const m = JSON.parse(await file.text()); if (m?.stem) meta.set(filenameKey(m.stem), m); } catch {}
+    } else if (/\.md$/i.test(file.name) && !file.name.startsWith('.')) {
+      notes.set(filenameKey(file.name.slice(0, -3)), {stem: file.name.slice(0, -3), content: await file.text()});
+    }
+  }
+  if (!notes.size) throw Error('No .md notes in that selection. Choose the files inside your KageNote folder.');
+  // The extension names notes "<position> <title>.md" (e.g. "1 Shodaime.md"), so the prefix gives its exact order.
+  // Older unprefixed folders fall back to metadata, then the default workspace names.
+  const defaults = workspaceTitles.map(filenameKey);
+  const describe = (key, stem) => {
+    const m = meta.get(key), prefixed = stem.match(/^([1-5]) (.+)$/);
+    const title = typeof m?.space?.title === 'string' ? m.space.title : prefixed ? prefixed[2] : stem;
+    if (prefixed) return {order: Number(prefixed[1]) - 1, title};
+    if (Number.isInteger(m?.position)) return {order: m.position, title};
+    const i = defaults.indexOf(filenameKey(stem));
+    return {order: i >= 0 ? i : 5, title};
+  };
+  const previous = state.spaces[state.current]?.stem;
+  state.spaces = [...notes].map(([key, n]) => ({stem: n.stem, content: n.content, ...describe(key, n.stem)}))
+    .sort((a, b) => a.order - b.order || a.stem.localeCompare(b.stem));
+  state.current = Math.max(0, state.spaces.findIndex(s => s.stem === previous));
+  state.time = Date.now();
+}
+
+$('#pick').onchange = async event => {
+  const files = [...event.target.files];
+  event.target.value = '';
+  if (!files.length) return;
+  try {
+    await load(files);
+    render();
+    const n = state.spaces.length, kept = store.set();
+    setStatus(kept ? `Opened ${n} workspace${n === 1 ? '' : 's'}` : 'Opened, but this device could not keep a copy.',
+      kept ? 'success' : 'alert');
+    setTimeout(() => status.dataset.state === 'success' && setStatus(syncedText()), 2500);
+  } catch (error) { setStatus(error.message, 'alert'); }
+};
+
+const pick = () => { $('#menuDialog').close(); $('#pick').click(); };
+$('#prev').onclick = () => move(-1);
+$('#next').onclick = () => move(1);
+$('#preview').onclick = () => { state.preview = !state.preview; store.set(); render(); };
+$('#menu').onclick = () => $('#menuDialog').showModal();
+$('#openNotes').onclick = pick;
+$('#connectFolder').onclick = () => $('#pick').click();
+$('#help').onclick = () => { $('#menuDialog').close(); $('#helpDialog').showModal(); };
+$('#backToMenu').onclick = () => { $('#helpDialog').close(); $('#menuDialog').showModal(); };
+$('#helpClose').onclick = () => $('#helpDialog').close();
+$('#clear').onclick = () => {
+  if (!confirm('Remove the copy of your notes stored on this device? Files in iCloud are not changed.')) return;
+  try { localStorage.removeItem(KEY); } catch {}
+  state = {spaces: [], current: 0, preview: true, time: null};
+  $('#menuDialog').close(); render(); setStatus(syncedText());
+};
+
+// Left/Right arrow keys switch workspaces, like the toolbar arrows (not while a dialog is open or with modifiers).
+document.addEventListener('keydown', e => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || document.querySelector('dialog[open]')) return;
+  if (state.spaces.length < 2) return;
+  e.preventDefault();
+  move(e.key === 'ArrowLeft' ? -1 : 1);
+});
+
+// Swipe left/right between workspaces, like the toolbar arrows.
+let touch = null;
+document.addEventListener('touchstart', e => { touch = e.touches.length === 1 ? e.touches[0] : null; }, {passive: true});
+document.addEventListener('touchend', e => {
+  if (!touch || document.querySelector('dialog[open]')) return;
+  const t = e.changedTouches[0], dx = t.clientX - touch.clientX, dy = t.clientY - touch.clientY;
+  if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2) move(dx < 0 ? 1 : -1);
+  touch = null;
+});
+
+state = {...state, ...(store.get() || {})};
+render();
+setStatus(syncedText());
+</script></body></html>

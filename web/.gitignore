@@ -1,0 +1,7 @@
+# Copied in by scripts/sync-web.sh; the originals live in ../src and ../webstore.
+/src/
+/shots/
+/privacy-policy.md
+# Built by scripts/package-cloudflare.sh.
+/dist/
+/kagenote-site.zip
