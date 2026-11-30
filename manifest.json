@@ -3,6 +3,7 @@
   "name": "KageNote",
   "version": "1.1YYYY.2MMDD.3HHMM",
   "description": "Your loyal retainer in the shadows, always ready to answer your summons whenever you need to jot something down.",
+  "homepage_url": "https://kagenote.pages.dev/",
   "permissions": [
     "storage"
   ],

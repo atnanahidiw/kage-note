@@ -92,8 +92,11 @@ No. All scripts and fonts are bundled. The starter note is loaded from the packa
 **Data usage**
 KageNote handles user-entered note text, workspace titles and revision history. These may contain personal information depending on what the user writes. The data is stored only in the user-selected folder and in browser extension storage. A cloud provider may sync that folder if the user places it in one. Nothing is sent to the developer or to third parties. There is no analytics and no advertising.
 
+**Website / homepage URL**
+<https://kagenote.pages.dev/> The notes viewer is at <https://kagenote.pages.dev/preview/>.
+
 **Privacy policy URL**
-Use the website's `/privacy_policy/` page (rendered from `privacy-policy.md`). Every store asks for one.
+<https://kagenote.pages.dev/privacy_policy/> (rendered from `privacy-policy.md`). Every store asks for one.
 
 ## Notes for reviewers (Chrome: test instructions · Edge: notes for certification · Opera and Whale: notes to the reviewer)
 
@@ -119,7 +122,7 @@ The extension makes no network requests of its own. The single "storage" permiss
    - **Icon:** taken from the package (128 × 128). Upload `logo-300x300.png` if the form asks for a larger one.
    - **Screenshots:** `webstore/opera/screenshot-preview-612x408.png`, `screenshot-dark-preview-612x408.png` and `screenshot-history-612x408.png`. Opera prefers 612 × 408 and takes 1 to 3. They are cropped from the 1280 × 800 store screenshots. Screenshots taken in Opera itself are welcome too.
    - **License:** your choice of distribution license (the form asks for one).
-   - **Privacy policy URL** and **support contact**, if asked: the website's `/privacy_policy/` page and your support email.
+   - **Privacy policy URL** and **support contact**, if asked: <https://kagenote.pages.dev/privacy_policy/> and your support email.
 4. **Notes to the reviewer.** Paste:
 
    > No account is needed. Open the extension's Options page, click "Choose folder" and pick an empty local folder (File System Access API). Then open any http(s) page and click the toolbar button, or hold K and N together. Notes save as .md files in that folder.
@@ -149,6 +152,7 @@ The badges can't go inside the floating or tilted screenshot frame, because Edge
 | Brand rule | — | No "Chrome" anywhere in the listing | No "Opera" in the title or branding | — |
 | Search terms | None | Up to 7 terms, 21 words, 30 characters each: markdown notes · notepad · sidebar notes · quick notes · note taking · scratchpad · local files | Tags field: reuse the Edge terms | None |
 | Visibility | Public / Unlisted / Private | Public / Hidden, plus market selection | Public | Public |
+| Website field | Homepage URL: <https://kagenote.pages.dev/> | Website: <https://kagenote.pages.dev/> | Homepage: <https://kagenote.pages.dev/> | Homepage: <https://kagenote.pages.dev/> |
 | Support contact | Required in the listing | Optional field, but provide one | Provide one | Provide one |
 | Review time | Varies, often 1 to 2 days | Up to 7 business days | Can take weeks; plan updates ahead | Often hours to days |
 

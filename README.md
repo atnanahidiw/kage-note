@@ -4,6 +4,8 @@
 [![Opera add-ons](https://img.shields.io/badge/Opera_add--ons-Available-d7263d?logo=opera&logoColor=white)](https://addons.opera.com/extensions/details/kagenote/)
 ![Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-Coming_soon-555555?logo=chromewebstore&logoColor=white)
 
+**Website:** <https://kagenote.pages.dev> · [Notes viewer](https://kagenote.pages.dev/preview/) · [Privacy policy](https://kagenote.pages.dev/privacy_policy/)
+
 KageNote is a browser extension for quick Markdown notes. It runs in Chromium-based desktop browsers, because it saves notes through the File System Access API. The panel starts hidden and opens at a configured viewport edge, with a keyboard chord, or from the toolbar. It shares five workspaces across windows in one browser profile.
 
 ## Install and use

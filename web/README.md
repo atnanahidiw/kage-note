@@ -1,5 +1,7 @@
 # KageNote website
 
+Live at <https://kagenote.pages.dev/>.
+
 The site has three pages. Run it through an HTTP server so the browser can resolve the root-relative asset paths and load the privacy policy Markdown.
 
 | Route | Page |
