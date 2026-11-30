@@ -5,7 +5,7 @@
 #   web/dist/               upload folder (Pages → Create → Direct Upload, or wrangler)
 #   web/kagenote-site.zip   the same folder zipped, for drag-and-drop upload
 # Deploy with Wrangler:  npx wrangler pages deploy web/dist --project-name kagenote
-# Routes: /  /preview/  /privacy_policy/  (Pages redirects /preview and /privacy_policy to the slash form)
+# Routes: /  /preview/  /privacy_policy/  (Pages redirects the slashless forms)
 set -euo pipefail
 SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HERE="$(dirname "$SCRIPTS")/web"
