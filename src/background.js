@@ -1,6 +1,6 @@
 importScripts('workspace-files.js', 'vendor/jsdiff.js', 'line-diff.js');
 
-const defaults = {side:'right',verticalPosition:'top',width:360,zones:['top-center'],hover:200,hide:600,chord:['k','n'],depth:18,length:128,retention:100,historyHours:0,historyMinutes:5,theme:'system'};
+const defaults = {side:'right',verticalPosition:'top',width:360,zones:['top-center'],hover:200,hide:600,chord:['k','n'],depth:18,length:128,retention:100,historyHours:0,historyMinutes:5,theme:'system',startupWorkspace:'last'};
 let queue=Promise.resolve();
 function db(){return new Promise((resolve,reject)=>{const r=indexedDB.open('kagenote',1);r.onupgradeneeded=()=>r.result.createObjectStore('handles');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
 async function directory(){const d=await db();const h=await new Promise((resolve,reject)=>{const r=d.transaction('handles').objectStore('handles').get('directory');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});if(!h||await h.queryPermission({mode:'readwrite'})!=='granted')throw Error('Choose or reconnect the folder in Options.');return h;}
@@ -133,6 +133,39 @@ async function migrateMetadataFilenames(directory, names) {
   }
 }
 
+// People may add the position prefix by hand ("Shodaime.md" → "1 Shodaime.md") before KageNote migrates the files.
+// Accept that rename instead of trying to move a note that no longer exists.
+async function adoptRenamedNote(directory, metadata, names) {
+  if (hasPositionPrefix(metadata.stem, metadata.position)) return metadata;
+  const keys = new Set(Array.from(names, filenameKey));
+  if (keys.has(filenameKey(noteFile(metadata.stem)))) return metadata;
+  const stem = [positionPrefix(metadata.position) + metadata.stem, workspaceStem(metadata.space.title, metadata.position)]
+    .find(candidate => keys.has(filenameKey(noteFile(candidate))) && !keys.has(filenameKey(metadataFile(candidate))));
+  if (!stem) return metadata;
+  const source = metadata.stem;
+  const adopted = {...metadata, stem};
+  await saveMetadata(directory, adopted);
+  await removeIfPresent(directory, metadataFile(source));
+  return adopted;
+}
+
+// The metadata file was renamed by hand too: its name has the prefix but the stem inside does not.
+async function adoptRenamedMetadata(directory, metadata, name, names) {
+  if (!validMetadata(metadata, metadataFile(metadata.stem ?? ''))) return null;
+  const stem = positionPrefix(metadata.position) + metadata.stem;
+  if (filenameKey(name) !== filenameKey(metadataFile(stem))) return null;
+  const keys = new Set(Array.from(names, filenameKey));
+  if (keys.has(filenameKey(noteFile(stem))) || !keys.has(filenameKey(noteFile(metadata.stem)))) {
+    const adopted = {...metadata, stem};
+    await saveMetadata(directory, adopted);
+    return adopted;
+  }
+  // Only the metadata was renamed: put it back beside its note so the normal migration moves both files.
+  await saveMetadata(directory, metadata);
+  await removeIfPresent(directory, name);
+  return metadata;
+}
+
 async function readWorkspaces(directory) {
   const names = new Set(await namesIn(directory));
   await migrateMetadataFilenames(directory, names);
@@ -150,7 +183,12 @@ async function readWorkspaces(directory) {
         filenameKey(name) === filenameKey(metadataFile(metadata.space.id))) continue;
     if (safeStem(metadata?.stem) && isNumberedCopy(name, `.${metadata.stem}`, metadataSuffix) &&
         validMetadata(metadata, metadataFile(metadata.stem))) continue;
-    if (!validMetadata(metadata, name)) throw Error('Invalid workspace metadata.');
+    if (!validMetadata(metadata, name)) {
+      const adopted = await adoptRenamedMetadata(directory, metadata, name, names);
+      if (!adopted) throw Error('Invalid workspace metadata.');
+      records.push(adopted);
+      continue;
+    }
     records.push(metadata);
   }
   const pendingTargets = new Set(records.filter(record => safeStem(record.moving?.stem))
@@ -196,9 +234,12 @@ async function openWorkspaces(directory) {
   }
   for (let position = 0; position < 5; position++) {
     let metadata = workspaces.get(position);
+    if (metadata && !metadata.initializing && !metadata.moving && !metadata.movingFrom) {
+      metadata = await adoptRenamedNote(directory, metadata, await namesIn(directory));
+    }
     if (!metadata) {
       const space = {id: crypto.randomUUID(), title: workspaceTitles[position], revision: 0};
-      const stem = freeWorkspaceStem(space.title, await namesIn(directory));
+      const stem = freeWorkspaceStem(space.title, await namesIn(directory), position);
       metadata = {version: 1, position, stem, space, history: [], detachedHistory: [], initializing: true};
       await saveMetadata(directory, metadata);
     }
@@ -206,9 +247,15 @@ async function openWorkspaces(directory) {
     if (!metadata.defaultTitleUpdated && metadata.space.title === `KageNote ${position + 1}`) {
       if (metadata.pending) await recover(directory, metadata);
       const title = workspaceTitles[position];
-      const stem = freeWorkspaceStem(title, await namesIn(directory));
+      const stem = freeWorkspaceStem(title, await namesIn(directory), position);
       metadata.defaultTitleUpdated = true;
       metadata = await beginMove(directory, metadata, stem, title);
+    }
+    if (!hasPositionPrefix(metadata.stem, position)) {
+      // Migrate older title-only filenames to the position-prefixed form.
+      if (metadata.pending) await recover(directory, metadata);
+      const stem = freeWorkspaceStem(metadata.space.title, await namesIn(directory), position);
+      metadata = await beginMove(directory, metadata, stem, metadata.space.title);
     }
     workspaces.set(position, metadata);
   }
@@ -301,10 +348,35 @@ async function reviewCopy(directory, workspaces, metadata, name) {
   return {name, content, hash: await hash(content), size: file.size, modified: file.lastModified};
 }
 
+// Read a workspace note. A note deleted outside KageNote reads as empty, so the next save recreates it
+// (nothing is written here). A note that iCloud offloaded (macOS shows a hidden ".<name>.icloud"
+// placeholder instead) is never treated as empty, because saving over it could replace the real note.
+async function noteText(d, metadata) {
+  const name = noteFile(metadata.stem);
+  const text = await read(d, name, null);
+  if (text !== null) return text;
+  const placeholder = filenameKey(`.${name}.icloud`);
+  if ((await namesIn(d)).some(entry => filenameKey(entry) === placeholder)) {
+    throw Error(`“${name}” is stored only in iCloud. In Finder, choose Keep Downloaded for your notes folder, then try again.`);
+  }
+  return '';
+}
+
+// Turn file-system errors into steps the user can act on instead of the browser's generic text.
+function errorMessage(error) {
+  if (error?.name === 'NotFoundError') {
+    return 'A note file or the notes folder could not be found. If you moved or renamed the folder, choose it again in Folder settings. If it is in iCloud Drive, keep it downloaded on this device.';
+  }
+  if (error?.name === 'NotReadableError') {
+    return 'The notes folder could not be read. If it is in iCloud Drive, keep it downloaded on this device, then try again.';
+  }
+  return error?.message || String(error);
+}
+
 async function snapshot(d, metadata, base) {
   if (metadata.pending) await recover(d, metadata);
   const {space, history} = metadata;
-  const content = await read(d, noteFile(metadata.stem));
+  const content = await noteText(d, metadata);
   const digest = await hash(content);
   const external = Boolean(space.headHash && space.headHash !== digest);
   if (!external) {
@@ -426,7 +498,7 @@ async function operate(m) {
       if (typeof m.title !== 'string' || !m.title.trim()) throw Error('A title is required.');
       const title = m.title.trim().slice(0, 100);
       if (space.title === title) return workspaces.map(entry => entry.space);
-      const stem = workspaceStem(title);
+      const stem = workspaceStem(title, metadata.position);
       const source = metadata.stem;
       const oldFiles = new Set([noteFile(source), metadataFile(source)].map(filenameKey));
       const destination = new Set([noteFile(stem), metadataFile(stem)].map(filenameKey));
@@ -459,6 +531,7 @@ async function operate(m) {
 function validHistoryIntervalSetting(name, value) {
   if (name === 'historyHours') return Number.isInteger(value) && value >= 0 && value <= 999;
   if (name === 'historyMinutes') return Number.isInteger(value) && value >= 0 && value <= 55 && value % 5 === 0;
+  if (name === 'startupWorkspace') return ['last', '0', '1', '2', '3', '4'].includes(value);
   return true;
 }
 
@@ -475,7 +548,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     await chrome.storage.local.set({settings: {...settings, [message.name]: message.value}});
   });
   settingsQueue = update.catch(() => {});
-  update.then(() => reply({ok: true}), error => reply({ok: false, error: error.message}));
+  update.then(() => reply({ok: true}), error => reply({ok: false, error: errorMessage(error)}));
   return true;
 });
 
@@ -507,7 +580,7 @@ chrome.tabs?.onRemoved?.addListener(tabId => {
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (sender.id !== chrome.runtime.id || message?.target !== 'worker' || message.op === 'update-setting') return;
   const respond = task => {
-    task.then(value => reply({ok: true, value}), error => reply({ok: false, error: error.message}));
+    task.then(value => reply({ok: true, value}), error => reply({ok: false, error: errorMessage(error)}));
     return true;
   };
   if (message.op === 'settings') {

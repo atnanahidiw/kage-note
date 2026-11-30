@@ -1,25 +1,27 @@
-# Welcome to KageNote
+# KageNote, at your service
 
-Use this space for **quick notes**, ideas, and things to come back to.
-Click the eye icon to preview this Markdown. You can edit or clear this example.
+Your retainer waits in the shadows, brush in hand. Call, and it will write.
+Click the eye icon to preview this Markdown. You may edit or clear this scroll.
 
-## Today
+## Today's orders
 
-- [x] Open my first workspace
-- [ ] Write down one useful idea
-- [ ] Save a link to revisit
+- [x] Summon the retainer (hold K and N)
+- [ ] Entrust it with one good idea
+- [ ] Leave a link to return to
 
-> A short note now is easier to find than a thought you have to remember.
+> Unseen at the edge,
+> a brush waits in the shadow.
+> Speak, and it will write.
 
-| Topic | Note |
+| Scroll | Purpose |
 | --- | --- |
-| Idea | Try a new reading list |
-| Next step | Pick the first item |
+| Shodaime | Thoughts of the day |
+| Nidaime | Ideas to revisit |
 
-Use inline `code` for commands or a fenced block for a snippet:
+Use inline `code` for commands, or a fenced block for a snippet:
 
 ```text
-capture → organize → revisit
+summon → write → vanish
 ```
 
-More examples in the [Markdown formatting guide](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax).
+More techniques in the [Markdown formatting guide](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax).

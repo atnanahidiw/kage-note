@@ -55,8 +55,10 @@ const context=vm.createContext({chrome,crypto:webcrypto,TextEncoder,console});vm
   // Some file systems leave an empty file when the first write aborts.
   store.set('.New name.workspace.json', '');
   await vm.runInContext('openWorkspaces(dir)', context);
-  assert.equal(store.get('New name.md'), next);
-  assert.equal(JSON.parse(store.get('.New name.workspace.json')).history.length, 1);
+  // Opening also migrates the finished rename to the position-prefixed filename.
+  assert.equal(store.get('1 New name.md'), next);
+  assert.equal(JSON.parse(store.get('.1 New name.workspace.json')).history.length, 1);
+  assert(!store.has('New name.md'));
   assert(!store.has('.test.workspace.json'));
   assert(!store.has('test.md'));
   assert.equal(store.size, 10);

@@ -23,7 +23,7 @@
         <button id="reconnect" type="button" disabled>Reconnect folder</button>
         <span id="folder" role="status"></span>
       </div>
-      <p id="folderPickerHelp" class="notice" hidden>Folder access is unavailable in this browser. In Brave, open <code>brave://flags/#file-system-access-api</code>, set <strong>File System Access API</strong> to <strong>Enabled</strong>, then relaunch Brave. If the flag is unavailable, use desktop Chrome for folder-backed notes.</p>
+      <p id="folderPickerHelp" class="notice" hidden>Folder access is unavailable in this browser. In Brave, open <code>brave://flags/#file-system-access-api</code>, set <strong>File System Access API</strong> to <strong>Enabled</strong>, then relaunch Brave. If the flag is unavailable, use another Chromium-based desktop browser for folder-backed notes.</p>
       <p class="hint">For private windows, enable <strong>Allow in incognito</strong> in extension details. Private notes stay in the same folder after the window closes.</p>
     </section>
 
@@ -44,6 +44,16 @@
           </label>
           <label>Theme
             <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+          </label>
+          <label>Workspace on opening
+            <select id="startupWorkspace">
+              <option value="last">Last opened</option>
+              <option value="0">Workspace 1</option>
+              <option value="1">Workspace 2</option>
+              <option value="2">Workspace 3</option>
+              <option value="3">Workspace 4</option>
+              <option value="4">Workspace 5</option>
+            </select>
           </label>
         </div>
       </fieldset>
@@ -87,9 +97,10 @@
           <button id="record" type="button">Record chord</button>
         </div>
         <p id="chord-help" class="hint">Hold two different letters together to toggle the panel.</p>
+        <p class="hint">Use Left or Right to switch workspaces. While editing, hold Alt with the arrow key.</p>
         <p id="chordStatus" role="status"></p>
         <p id="binding"></p>
-        <p class="hint">Change the browser command at <code>chrome://extensions/shortcuts</code>.</p>
+        <p class="hint">Change the browser command on your browser's extension shortcuts page: <code id="shortcutsPage">chrome://extensions/shortcuts</code></p>
       </fieldset>
 
       <fieldset disabled aria-describedby="history-interval-help">

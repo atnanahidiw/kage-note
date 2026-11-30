@@ -46,7 +46,7 @@ const numericSettings = {
   historyHours: [0, 999, 0],
   historyMinutes: [0, 55, 5, 5],
 };
-const selectSettings = ['side', 'verticalPosition', 'theme'];
+const selectSettings = ['side', 'verticalPosition', 'theme', 'startupWorkspace'];
 let pendingSettings = Promise.resolve();
 
 function showPreferences(settings) {
@@ -124,7 +124,7 @@ $('#restoreBackup').onclick = async () => {
       };
       const id = crypto.randomUUID();
       const space = {...entry.space, id};
-      const stem = freeWorkspaceStem(space.title, filenames);
+      const stem = freeWorkspaceStem(space.title, filenames, position);
       filenames.push(`${stem}.md`, metadataFile(stem));
       const assignId = history => history.map(revision => ({...revision, spaceId: id}));
       const metadata = {
@@ -184,4 +184,13 @@ document.addEventListener('keydown', event => {
   }
 });
 document.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
+
+// Show the shortcuts page address for the browser in use; chrome:// works in every Chromium browser as a fallback.
+{
+  const ua = navigator.userAgent;
+  const scheme = /\bEdg\//.test(ua) ? 'edge' : /\bOPR\//.test(ua) ? 'opera' : /\bVivaldi\//.test(ua) ? 'vivaldi'
+    : /\bWhale\//.test(ua) ? 'whale' : navigator.brave ? 'brave' : 'chrome';
+  const page = document.getElementById('shortcutsPage');
+  if (page) page.textContent = `${scheme}://extensions/shortcuts`;
+}
 window.addEventListener('blur', () => keys.clear());

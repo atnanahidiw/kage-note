@@ -1,15 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-COPY_SOURCES=false
-for arg in "$@"; do
-  case "$arg" in
-    --copysources) COPY_SOURCES=true ;;
-    *) printf 'Unknown option: %s\n' "$arg" >&2; exit 1 ;;
-  esac
-done
+if [ "$#" -gt 0 ]; then
+  printf 'Unknown option: %s\n' "$1" >&2
+  exit 1
+fi
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
 BUILD_DATE="$(date +%Y%m%d%H%M)"
@@ -24,11 +21,5 @@ NODE
 
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
-zip -r "$TEMP_DIR/kage-note.zip" src manifest.json README.md
+zip -r "$TEMP_DIR/kage-note.zip" src manifest.json README.md -x '*.DS_Store' 'src/icons/ico.png'
 mv "$TEMP_DIR/kage-note.zip" kage-note.zip
-
-if "$COPY_SOURCES"; then
-  DEST_DIR="/Users/atnanahidiw/Public/kage-note"
-  mkdir -p "$DEST_DIR"
-  cp -R src manifest.json README.md "$DEST_DIR/"
-fi

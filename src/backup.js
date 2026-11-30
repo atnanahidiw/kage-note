@@ -29,5 +29,6 @@ function validateBackup(data){
     }
   }
   if(v.verticalPosition!==undefined&&!['top','bottom'].includes(v.verticalPosition))throw Error('Invalid vertical position.');
+  if(v.startupWorkspace!==undefined&&!['last','0','1','2','3','4'].includes(v.startupWorkspace))throw Error('Invalid startup workspace.');
   if(v.theme!==undefined&&!['light','dark','system'].includes(v.theme))throw Error('Invalid theme.');for(const [key,min,max] of [['depth',2,32],['length',16,200],['retention',1,1000]])if(v[key]!==undefined&&(!Number.isInteger(v[key])||v[key]<min||v[key]>max))throw Error('Invalid '+key+'.');return data;
 }

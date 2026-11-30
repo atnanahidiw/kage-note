@@ -24,6 +24,7 @@ async function verifyDraftAndClose(sessionAvailable) {
   const space = {id: 'one', title: 'Shodaime', revision: 0};
   const writes = [];
   const warnings = [];
+  const keyListeners = [];
   const window = {addEventListener() {}};
   const parentMessages = [];
   const parent = {postMessage: data => parentMessages.push(data)};
@@ -31,7 +32,9 @@ async function verifyDraftAndClose(sessionAvailable) {
     window, parent, URLSearchParams, MutationObserver: class { observe() {} }, location: {search: ''},
     document: {
       documentElement: {classList: {toggle() {}}, style: {}},
-      addEventListener() {},
+      addEventListener(type, listener, capture) {
+        if (type === 'keydown') keyListeners.push({listener, capture});
+      },
       querySelectorAll: () => [],
       querySelector: selector => selector === 'dialog[open]' ? null : element(selector),
     },
@@ -118,6 +121,20 @@ async function verifyDraftAndClose(sessionAvailable) {
   assert.equal(writes.at(-1).state.active, 'one');
   assert(!JSON.stringify(writes.at(-1)).includes('Saved note'));
   assert.deepEqual(warnings, []);
+  vm.runInContext('move = direction => { globalThis.moved = direction; }', context);
+  const shortcut = keyListeners.find(entry => entry.capture).listener;
+  const event = {
+    key: 'ArrowRight', altKey: true, target: {isContentEditable: true},
+    preventDefault() { this.prevented = true; }, stopPropagation() {},
+  };
+  shortcut(event);
+  assert.equal(context.moved, 1);
+  assert.equal(event.prevented, true);
+  context.moved = 0;
+  shortcut({...event, altKey: false, prevented: false});
+  assert.equal(context.moved, 0);
+  shortcut({...event, key: 'ArrowLeft', altKey: false, target: {}});
+  assert.equal(context.moved, -1);
 }
 
 test('editor preserves drafts and closes with session storage available', () => verifyDraftAndClose(true));

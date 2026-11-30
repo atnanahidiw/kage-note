@@ -50,4 +50,8 @@ test('saves independent settings changes and sends the latest layout to open tab
   assert.equal(broadcasts.at(-1).message.settings.verticalPosition, 'bottom');
   assert.equal(broadcasts.at(-1).message.settings.theme, 'dark');
   assert.deepEqual(Array.from(broadcasts.at(-1).message.settings.zones), ['top-center']);
+  assert.equal(broadcasts.at(-1).message.settings.startupWorkspace, 'last');
+  assert((await save('startupWorkspace', '3')).ok);
+  assert.equal(settings.startupWorkspace, '3');
+  assert.equal((await save('startupWorkspace', '5')).ok, false);
 });

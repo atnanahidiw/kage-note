@@ -190,6 +190,15 @@ async function initializeView() {
     for (const [id, scroll, start, end] of state.positions) positions.set(id, {scroll, start, end});
     if (state.preview) setPreview(true);
   }
+  try {
+    const {startupWorkspace} = await rpc('settings');
+    if (['0', '1', '2', '3', '4'].includes(startupWorkspace)) {
+      rememberedId = null;
+      current = Number(startupWorkspace);
+    }
+  } catch (error) {
+    message(error);
+  }
   await load();
 }
 async function move(direction) {
@@ -405,7 +414,7 @@ refreshTimer = setInterval(async () => {
     refreshing = false;
   }
 }, 3000);
-if (!embedded) load();
+if (!embedded) initializeView();
 
 function clearConflict() {
   conflict = null;
@@ -575,6 +584,18 @@ document.addEventListener('keydown', event => {
     closePanel();
   }
 });
+document.addEventListener('keydown', event => {
+  if (event.defaultPrevented || event.isComposing || event.repeat || event.ctrlKey ||
+      event.metaKey || event.shiftKey ||
+      !['ArrowLeft', 'ArrowRight'].includes(event.key) ||
+      document.querySelector('dialog[open]') || !titleInput.hidden) return;
+  const target = event.target;
+  if (!event.altKey && (target?.isContentEditable ||
+      target?.closest?.('input, textarea, select, [contenteditable], [role="textbox"]'))) return;
+  event.preventDefault();
+  event.stopPropagation();
+  move(event.key === 'ArrowLeft' ? -1 : 1);
+}, true);
 window.addEventListener('message', event => {
   if (!embedded || event.source !== parent) return;
   if (event.data?.type === 'kagenote-request-hide') {
