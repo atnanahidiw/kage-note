@@ -5,7 +5,9 @@
   "description": "Your loyal retainer in the shadows, always ready to answer your summons whenever you need to jot something down.",
   "homepage_url": "https://kagenote.pages.dev/",
   "permissions": [
-    "storage"
+    "storage",
+    "scripting",
+    "activeTab"
   ],
   "incognito": "spanning",
   "background": {

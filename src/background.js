@@ -637,5 +637,19 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }).catch(console.error);
 });
 
-async function toggle(tab){if(tab?.id){try{await chrome.tabs.sendMessage(tab.id,{type:'toggle'});return;}catch{}}const url=chrome.runtime.getURL('src/editor.html')+(tab?.incognito?'?incognito-fallback=1':'');if(tab?.incognito){const windows=await chrome.windows.getAll();const normal=windows.find(w=>!w.incognito);if(normal)await chrome.tabs.create({windowId:normal.id,url});else await chrome.windows.create({url,incognito:false});}else await chrome.tabs.create({url});}
+async function toggle(tab){
+  if(tab?.id!==undefined){
+    try{await chrome.tabs.sendMessage(tab.id,{type:'toggle'});return;}catch{}
+    // Tabs opened before the extension was installed or reloaded have no live content script; inject one and retry.
+    try{
+      await chrome.scripting.executeScript({target:{tabId:tab.id},files:['src/content.js']});
+      await new Promise(r=>setTimeout(r,150));
+      await chrome.tabs.sendMessage(tab.id,{type:'toggle'});
+      return;
+    }catch{}
+  }
+  const url=chrome.runtime.getURL('src/editor.html')+(tab?.incognito?'?incognito-fallback=1':'');
+  if(tab?.incognito){const windows=await chrome.windows.getAll();const normal=windows.find(w=>!w.incognito);if(normal)await chrome.tabs.create({windowId:normal.id,url});else await chrome.windows.create({url,incognito:false});}
+  else await chrome.tabs.create({url});
+}
 chrome.action.onClicked.addListener(toggle);chrome.commands.onCommand.addListener(async c=>{if(c==='toggle-note'){const [tab]=await chrome.tabs.query({active:true,lastFocusedWindow:true});await toggle(tab);}});chrome.runtime.onInstalled.addListener(()=>chrome.storage.local.setAccessLevel({accessLevel:'TRUSTED_CONTEXTS'}));
