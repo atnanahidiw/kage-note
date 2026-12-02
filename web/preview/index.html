@@ -11,7 +11,12 @@
   /* Phone-only fit: full dynamic viewport and safe areas. Everything else comes from style.css. */
   .editor { height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   .editor #space { cursor: default; }
-  .editor #text { font-size: max(16px, var(--note-size)); } /* stops iOS zooming on focus */
+    .editor .note-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
+  .editor .status-line { flex: 1 1 auto; }
+  .editor #reload { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; }
+  .editor #reload:hover, .editor #reload:focus-visible { color: inherit; text-decoration: underline; }
+  .editor #reload svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .editor #reload[hidden] { display: none; }
 </style>
 </head><body class="editor">
 <div class="note-surface">
@@ -24,25 +29,26 @@
     <button id="next" type="button" aria-label="Next workspace" title="Next workspace">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
     </button>
-    <button id="preview" type="button" aria-label="Markdown preview" aria-pressed="true" title="Markdown preview">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg>
-    </button>
     <button id="menu" type="button" aria-label="Menu" aria-haspopup="dialog" title="Menu">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
     </button>
   </div>
 </header>
-<textarea id="text" aria-label="Markdown note" readonly hidden></textarea>
 <article id="render" aria-label="Markdown preview"></article>
 </div>
-<footer class="note-footer"><p class="status-line" role="status"><span id="status">Loading…</span></p><button id="connectFolder" type="button" hidden>Open notes</button></footer>
+<footer class="note-footer"><p class="status-line" role="status"><span id="status">Loading…</span></p><button id="reload" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>Reload</button><button id="connectFolder" type="button" hidden>Open notes</button></footer>
 
 <dialog id="menuDialog" class="material-dialog" aria-labelledby="menuTitle">
   <h2 id="menuTitle" class="dialog-heading">Menu</h2>
   <div class="dialog-body menu-actions">
     <button id="openNotes" type="button">Open notes</button>
-    <button id="help" type="button">How to open your notes</button>
     <button id="clear" type="button">Clear notes from this device</button>
+    <label class="dialog-field">Workspace on opening
+      <select id="startupWorkspace">
+        <option value="last">Last opened</option><option value="0">Workspace 1</option><option value="1">Workspace 2</option>
+        <option value="2">Workspace 3</option><option value="3">Workspace 4</option><option value="4">Workspace 5</option>
+      </select>
+    </label>
   </div>
   <form class="dialog-actions" method="dialog"><button>Close</button></form>
 </dialog>
@@ -50,12 +56,12 @@
 <dialog id="helpDialog" class="material-dialog" aria-labelledby="helpTitle">
   <h2 id="helpTitle" class="dialog-heading">Open your notes</h2>
   <div class="dialog-body">
-    <p>Choose <b>Open notes</b>, go to your KageNote folder in your synced drive (such as iCloud Drive, OneDrive or Dropbox), select all the files in it, then choose <b>Open</b>.</p>
-    <p>Notes are read on this device only and kept here until you open them again. This view is read-only; edit in the KageNote browser extension.</p>
+    <p id="helpOpen">Go to your KageNote folder in iCloud Drive, OneDrive or Dropbox, select all its files, then choose <b>Open</b>. To see newer changes, choose <b>Reload</b> and select them again.</p>
+    <p>Read-only. Notes stay on this device; edit them in the KageNote extension.</p>
   </div>
   <div class="dialog-actions">
-    <button id="backToMenu" class="dialog-back" type="button">Back</button>
     <button id="helpClose" type="button">Close</button>
+    <button id="helpOpenNotes" type="button">Open</button>
   </div>
 </dialog>
 
@@ -64,9 +70,51 @@
 <script src="/src/workspace-files.js"></script><script src="/src/markdown.js"></script>
 <script>
 'use strict';
-// Read-only, client-only KageNote viewer. Notes come from the system file picker and are cached in localStorage.
+// Read-only, client-only KageNote viewer. Notes are cached in localStorage.
+// Desktop Chromium browsers open the folder itself (showDirectoryPicker), remember it and re-read it on Reload or
+// when the tab comes back into view. Everywhere else (phones, Safari, Firefox) the file picker gives a one-time copy,
+// so Reload means choosing the files again.
 const $ = s => document.querySelector(s), KEY = 'kagenote-mobile', status = $('#status');
+const canFolder = typeof window.showDirectoryPicker === 'function';
 let state = {spaces: [], current: 0, preview: true, time: null};
+let folder = null;
+// Opening preferences live beside the notes cache and apply once per page load.
+const PREFS_KEY = 'kagenote-viewer-prefs';
+const prefs = {startupWorkspace: 'last'};
+try {
+  const saved = JSON.parse(localStorage.getItem(PREFS_KEY));
+  if (['last', '0', '1', '2', '3', '4'].includes(saved?.startupWorkspace)) prefs.startupWorkspace = saved.startupWorkspace;
+} catch {}
+let startupPending = true;
+function applyStartup() {
+  if (!startupPending || !state.spaces.length) return;
+  startupPending = false;
+  if (prefs.startupWorkspace !== 'last') {
+    const index = state.spaces.findIndex(space => space.order === Number(prefs.startupWorkspace));
+    if (index >= 0) state.current = index;
+  }
+}
+
+// The folder handle lives in IndexedDB (localStorage cannot hold it).
+function handleStore(mode, action) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('kagenote-viewer', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('handles');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      try {
+        const tx = open.result.transaction('handles', mode), request = action(tx.objectStore('handles'));
+        tx.oncomplete = () => resolve(request.result);
+        tx.onerror = () => reject(tx.error);
+      } catch (error) { reject(error); }
+    };
+  });
+}
+const savedFolder = {
+  get: () => handleStore('readonly', s => s.get('folder')),
+  set: h => handleStore('readwrite', s => s.put(h, 'folder')),
+  clear: () => handleStore('readwrite', s => s.delete('folder')),
+};
 
 const store = {
   get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } },
@@ -77,7 +125,7 @@ function setStatus(text, kind = 'neutral') { status.textContent = text; status.d
 function syncedText() {
   if (!state.time) return 'No notes on this device yet.';
   const when = new Date(state.time).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'});
-  return `Opened ${when} · read-only`;
+  return `${folder ? 'Updated' : 'Opened'} ${when} · read-only`;
 }
 
 function render() {
@@ -85,28 +133,28 @@ function render() {
   const many = state.spaces.length > 1;
   $('#space').textContent = space ? space.title : 'KageNote';
   $('#prev').disabled = $('#next').disabled = !many;
-  $('#preview').disabled = !space;
-  $('#preview').setAttribute('aria-pressed', String(state.preview));
   $('#connectFolder').hidden = !!space;
-  $('#text').hidden = !space || state.preview;
-  $('#render').hidden = !!space && !state.preview;
+  $('#reload').hidden = !space;
+  $('#reload').title = folder ? 'Read the folder again' : 'Choose the files again';
   if (!space) {
     markdown([
       '**Read your KageNote notes on this device.**',
       '',
       '1. Choose **Open notes** below.',
-      '2. Go to your KageNote folder in your synced drive (iCloud Drive, OneDrive, Dropbox…).',
-      '3. Select all the files in the folder.',
-      '4. Choose **Open**.',
+      ...(canFolder ? [
+        '2. Choose your KageNote folder in your synced drive (iCloud Drive, OneDrive, Dropbox…).',
+      ] : [
+        '2. Go to your KageNote folder in your synced drive (iCloud Drive, OneDrive, Dropbox…).',
+        '3. Select all the files in the folder.',
+        '4. Choose **Open**.',
+      ]),
       '',
       'Your workspaces appear here. Use ‹ ›, the arrow keys or a swipe to switch between them.',
       '',
       '> Notes stay on this device and are kept until you open them again. This view is read-only; edit in the KageNote browser extension.',
     ].join('\n'), $('#render'));
-  } else if (state.preview) {
-    markdown(space.content, $('#render'));
   } else {
-    $('#text').value = space.content;
+    markdown(space.content, $('#render'));
   }
 }
 
@@ -115,7 +163,7 @@ function move(step) {
   if (n < 2) return;
   state.current = (state.current + step + n) % n;
   store.set(); render();
-  $('#render').scrollTop = $('#text').scrollTop = 0;
+  $('#render').scrollTop = 0;
 }
 
 // Build workspaces from picked files. Metadata (.Name.workspace.json) is used for titles and order when present;
@@ -148,33 +196,80 @@ async function load(files) {
   state.time = Date.now();
 }
 
+async function show(files, quiet = false) {
+  await load(files);
+  applyStartup();
+  render();
+  const n = state.spaces.length, kept = store.set();
+  if (!kept) return setStatus('Opened, but this device could not keep a copy.', 'alert');
+  if (quiet) return setStatus(syncedText());
+  setStatus(`Opened ${n} workspace${n === 1 ? '' : 's'}`, 'success');
+  setTimeout(() => status.dataset.state === 'success' && setStatus(syncedText()), 2500);
+}
+
 $('#pick').onchange = async event => {
   const files = [...event.target.files];
   event.target.value = '';
   if (!files.length) return;
-  try {
-    await load(files);
-    render();
-    const n = state.spaces.length, kept = store.set();
-    setStatus(kept ? `Opened ${n} workspace${n === 1 ? '' : 's'}` : 'Opened, but this device could not keep a copy.',
-      kept ? 'success' : 'alert');
-    setTimeout(() => status.dataset.state === 'success' && setStatus(syncedText()), 2500);
-  } catch (error) { setStatus(error.message, 'alert'); }
+  try { await show(files); } catch (error) { setStatus(error.message, 'alert'); }
 };
 
-const pick = () => { $('#menuDialog').close(); $('#pick').click(); };
+// Notes and metadata from a folder handle (offloaded ".name.icloud" placeholders are skipped).
+async function folderFiles(dir) {
+  const files = [];
+  for await (const entry of dir.values()) {
+    if (entry.kind === 'file' && /\.(md|workspace\.json)$/i.test(entry.name)) files.push(await entry.getFile());
+  }
+  return files;
+}
+
+// Re-read the remembered folder. Quiet reads (on focus) never prompt; a click may ask for permission again.
+async function readFolder(quiet) {
+  if (!folder) return;
+  let permission = await folder.queryPermission({mode: 'read'});
+  if (permission !== 'granted') {
+    if (quiet) return;
+    permission = await folder.requestPermission({mode: 'read'});
+    if (permission !== 'granted') throw Error('Allow access to the folder to reload your notes.');
+  }
+  await show(await folderFiles(folder), quiet);
+}
+
+async function chooseFolder() {
+  try {
+    const dir = await window.showDirectoryPicker({id: 'kagenote', mode: 'read'});
+    const files = await folderFiles(dir);
+    folder = dir; // set first so the status says "Updated"
+    try { await show(files); } catch (error) { folder = null; throw error; }
+    savedFolder.set(dir).catch(() => {});
+  } catch (error) {
+    if (error.name !== 'AbortError') setStatus(error.message, 'alert');
+  }
+}
+
+const choose = () => canFolder ? chooseFolder() : $('#pick').click();
+const pick = () => { $('#menuDialog').close(); $('#helpDialog').showModal(); };
+const openFromHelp = () => { $('#helpDialog').close(); choose(); };
 $('#prev').onclick = () => move(-1);
 $('#next').onclick = () => move(1);
-$('#preview').onclick = () => { state.preview = !state.preview; store.set(); render(); };
+for (const name of ['startupWorkspace']) {
+  $('#' + name).value = prefs[name];
+  $('#' + name).onchange = event => {
+    prefs[name] = event.target.value;
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {}
+  };
+}
 $('#menu').onclick = () => $('#menuDialog').showModal();
 $('#openNotes').onclick = pick;
-$('#connectFolder').onclick = () => $('#pick').click();
-$('#help').onclick = () => { $('#menuDialog').close(); $('#helpDialog').showModal(); };
-$('#backToMenu').onclick = () => { $('#helpDialog').close(); $('#menuDialog').showModal(); };
+$('#connectFolder').onclick = choose;
+$('#reload').onclick = () => folder ? readFolder(false).catch(error => setStatus(error.message, 'alert')) : choose();
+$('#helpOpenNotes').onclick = openFromHelp;
 $('#helpClose').onclick = () => $('#helpDialog').close();
 $('#clear').onclick = () => {
-  if (!confirm('Remove the copy of your notes stored on this device? Files in iCloud are not changed.')) return;
+  if (!confirm('Remove the copy of your notes stored on this device? Files in your synced folder are not changed.')) return;
   try { localStorage.removeItem(KEY); } catch {}
+  folder = null;
+  savedFolder.clear().catch(() => {});
   state = {spaces: [], current: 0, preview: true, time: null};
   $('#menuDialog').close(); render(); setStatus(syncedText());
 };
@@ -198,7 +293,20 @@ document.addEventListener('touchend', e => {
   touch = null;
 });
 
+if (canFolder) {
+  $('#helpOpen').innerHTML = 'Choose <b>Open</b>, then choose your KageNote folder in iCloud Drive, OneDrive or Dropbox. '
+    + 'Choose <b>Reload</b> to read it again; it also refreshes when you come back to this tab.';
+}
+
 state = {...state, ...(store.get() || {})};
+applyStartup();
 render();
 setStatus(syncedText());
+
+// Pick up the remembered folder and refresh whenever the tab is shown again.
+if (canFolder) {
+  const refresh = () => readFolder(true).catch(error => setStatus(error.message, 'alert'));
+  savedFolder.get().then(h => { folder = h || null; render(); setStatus(syncedText()); return refresh(); }).catch(() => {});
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && refresh());
+}
 </script></body></html>

@@ -191,7 +191,8 @@ async function initializeView() {
     if (state.preview) setPreview(true);
   }
   try {
-    const {startupWorkspace} = await rpc('settings');
+    const {startupWorkspace, startupView} = await rpc('settings');
+    if (startupView === 'preview' || startupView === 'editor') setPreview(startupView === 'preview');
     if (['0', '1', '2', '3', '4'].includes(startupWorkspace)) {
       rememberedId = null;
       current = Number(startupWorkspace);

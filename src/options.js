@@ -46,7 +46,7 @@ const numericSettings = {
   historyHours: [0, 999, 0],
   historyMinutes: [0, 55, 5, 5],
 };
-const selectSettings = ['side', 'verticalPosition', 'theme', 'startupWorkspace'];
+const selectSettings = ['side', 'verticalPosition', 'theme', 'startupWorkspace', 'startupView'];
 let pendingSettings = Promise.resolve();
 
 function showPreferences(settings) {
