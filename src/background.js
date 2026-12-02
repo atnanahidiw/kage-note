@@ -1,6 +1,6 @@
 importScripts('workspace-files.js', 'vendor/jsdiff.js', 'line-diff.js');
 
-const defaults = {side:'right',verticalPosition:'top',width:360,zones:['top-center'],hover:200,hide:600,chord:['k','n'],depth:18,length:128,retention:100,historyHours:0,historyMinutes:5,theme:'system',startupWorkspace:'last'};
+const defaults = {side:'right',verticalPosition:'top',width:360,zones:['top-center'],hover:200,hide:600,chord:['k','n'],edgeEnabled:true,edgeDisableChord:['k','n','d'],edgeEnableChord:['k','n','e'],depth:18,length:128,retention:100,historyHours:0,historyMinutes:5,theme:'system',startupWorkspace:'last'};
 let queue=Promise.resolve();
 function db(){return new Promise((resolve,reject)=>{const r=indexedDB.open('kagenote',1);r.onupgradeneeded=()=>r.result.createObjectStore('handles');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
 async function directory(){const d=await db();const h=await new Promise((resolve,reject)=>{const r=d.transaction('handles').objectStore('handles').get('directory');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});if(!h||await h.queryPermission({mode:'readwrite'})!=='granted')throw Error('Choose or reconnect the folder in Options.');return h;}
@@ -532,6 +532,10 @@ function validHistoryIntervalSetting(name, value) {
   if (name === 'historyHours') return Number.isInteger(value) && value >= 0 && value <= 999;
   if (name === 'historyMinutes') return Number.isInteger(value) && value >= 0 && value <= 55 && value % 5 === 0;
   if (name === 'startupWorkspace') return ['last', '0', '1', '2', '3', '4'].includes(value);
+  if (name === 'edgeDisableChord' || name === 'edgeEnableChord') {
+    return Array.isArray(value) && value.length >= 2 && value.length <= 4 &&
+      value.every(key => typeof key === 'string' && /^[a-z]$/.test(key)) && new Set(value).size === value.length;
+  }
   return true;
 }
 
@@ -585,6 +589,17 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   };
   if (message.op === 'settings') {
     return respond(chrome.storage.local.get('settings').then(({settings}) => ({...defaults, ...settings})));
+  }
+  if (message.op === 'set-edge' && sender.tab && typeof message.enabled === 'boolean') {
+    return respond((async () => {
+      await settingsQueue;
+      const update = settingsQueue.then(async () => {
+        const {settings} = await chrome.storage.local.get('settings');
+        await chrome.storage.local.set({settings: {...settings, edgeEnabled: message.enabled}});
+      });
+      settingsQueue = update.catch(() => {});
+      await update;
+    })());
   }
   if (message.op === 'check-folder' && sender.url === chrome.runtime.getURL('src/options.html')) {
     return respond((async () => {

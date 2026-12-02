@@ -99,6 +99,20 @@
           <button id="record" type="button">Record chord</button>
         </div>
         <p id="chord-help" class="hint">Hold two different letters together to toggle the panel.</p>
+        <div class="button-row align-end">
+          <label class="chord-field">Disable edge detection
+            <input id="edgeDisableChord" type="text" placeholder="k n d" autocomplete="off" spellcheck="false">
+          </label>
+          <button id="recordEdgeDisable" type="button">Record</button>
+        </div>
+        <div class="button-row align-end">
+          <label class="chord-field">Enable edge detection
+            <input id="edgeEnableChord" type="text" placeholder="k n e" autocomplete="off" spellcheck="false">
+          </label>
+          <button id="recordEdgeEnable" type="button">Record</button>
+        </div>
+        <p class="hint">Each shortcut is two to four different letters held together and works on its own. Defaults: K N D disables, K N E enables.</p>
+        <p id="edgeStatus" role="status"></p>
         <p class="hint">Use Left or Right to switch workspaces. While editing, hold Alt with the arrow key.</p>
         <p id="chordStatus" role="status"></p>
         <p id="binding"></p>

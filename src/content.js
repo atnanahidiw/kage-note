@@ -1,5 +1,7 @@
 (async () => {
   const invalidated = error => error?.message?.includes('Extension context invalidated');
+  // Autofill and password managers send key events without a key value; treat them as no key.
+  const keyName = event => typeof event.key === 'string' ? event.key.toLowerCase() : '';
   let extensionId, origin, settings;
   try {
     extensionId = chrome.runtime?.id;
@@ -19,7 +21,7 @@
   const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
   let frame, panelBackdrop, frameReady = false, visible = false, modalOpen = false;
   let focusOnOpen = false, overFrame = false, previousFocus;
-  let hoverTimer, hideTimer;
+  let hoverTimer, hideTimer, chordToggled = false;
   const held = new Set();
   const host = document.createElement('div');
   host.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647';
@@ -134,6 +136,7 @@
     clearTimeout(hoverTimer);
     shadow.querySelectorAll('.zone').forEach(zone => zone.remove());
     const {depth, length} = settings;
+    if (settings.edgeEnabled === false) return;
     for (const position of settings.zones) {
       const [vertical, horizontal] = position.split('-');
       const zone = document.createElement('div');
@@ -188,16 +191,32 @@
       held.clear();
       return;
     }
-    const key = event.key.toLowerCase();
-    if (!settings.chord.includes(key)) return;
+    const key = keyName(event);
+    const watched = [settings.chord, settings.edgeDisableChord, settings.edgeEnableChord];
+    if (!key || !watched.some(chord => chord?.includes(key))) return;
     held.add(key);
-    if (settings.chord.every(letter => held.has(letter))) {
+    const complete = chord => Array.isArray(chord) && chord.includes(key) && chord.every(letter => held.has(letter));
+    const edgeEnabled = complete(settings.edgeEnableChord) ? true : complete(settings.edgeDisableChord) ? false : null;
+    if (edgeEnabled !== null) {
+      // Edge shortcut: undo any panel toggle the page chord just made if the two chords overlap.
+      if (chordToggled) visible ? requestHide() : show();
+      chordToggled = false;
       clearTimeout(hoverTimer);
-      if (visible ? requestHide() : show()) event.preventDefault();
       held.clear();
+      event.preventDefault();
+      chrome.runtime.sendMessage({target: 'worker', op: 'set-edge', enabled: edgeEnabled}).catch(() => {});
+      return;
+    }
+    if (complete(settings.chord)) {
+      clearTimeout(hoverTimer);
+      chordToggled = visible ? requestHide() : show();
+      if (chordToggled) event.preventDefault();
     }
   }, captureOptions);
-  window.addEventListener('keyup', event => held.delete(event.key.toLowerCase()), captureOptions);
+  window.addEventListener('keyup', event => {
+    held.delete(keyName(event));
+    chordToggled = false;
+  }, captureOptions);
   function hideFrame() {
     const restoreFocus = document.activeElement === host;
     clearTimeout(hoverTimer);

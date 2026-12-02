@@ -132,6 +132,10 @@ test('waits for the extension editor before posting to a newly opened frame', as
   assert.equal(frame.removed, true);
   assert.equal(backdrop.removed, true);
 
+  // Autofill and password managers send key events without a key value (seen on login pages).
+  assert.doesNotThrow(() => listeners.get('keyup')({}));
+  assert.doesNotThrow(() => listeners.get('keydown')({isTrusted: true, composedPath: () => [], preventDefault() {}}));
+
   // Reloading the extension can leave page listeners and a live-looking runtime object behind.
   context.chrome.runtime.getURL = () => { throw Error('Extension context invalidated.'); };
   let intercepted = false;

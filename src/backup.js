@@ -30,5 +30,6 @@ function validateBackup(data){
   }
   if(v.verticalPosition!==undefined&&!['top','bottom'].includes(v.verticalPosition))throw Error('Invalid vertical position.');
   if(v.startupWorkspace!==undefined&&!['last','0','1','2','3','4'].includes(v.startupWorkspace))throw Error('Invalid startup workspace.');
+  for(const key of ['edgeDisableChord','edgeEnableChord'])if(v[key]!==undefined&&(!Array.isArray(v[key])||v[key].length<2||v[key].length>4||v[key].some(x=>typeof x!=='string'||!/^[a-z]$/.test(x))||new Set(v[key]).size!==v[key].length))throw Error('Invalid edge shortcut.');
   if(v.theme!==undefined&&!['light','dark','system'].includes(v.theme))throw Error('Invalid theme.');for(const [key,min,max] of [['depth',2,32],['length',16,200],['retention',1,1000]])if(v[key]!==undefined&&(!Number.isInteger(v[key])||v[key]<min||v[key]>max))throw Error('Invalid '+key+'.');return data;
 }
