@@ -19,7 +19,11 @@ manifest.version = process.argv[2];
 fs.writeFileSync('manifest.json', JSON.stringify(manifest, null, 2) + '\n');
 NODE
 
+# The zip lives in build/ and is committed, so GitHub serves it at
+# https://github.com/atnanahidiw/kage-note/raw/main/build/kage-note.zip
+mkdir -p build
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
-zip -r "$TEMP_DIR/kage-note.zip" src manifest.json README.md -x '*.DS_Store' 'src/icons/ico.png'
-mv "$TEMP_DIR/kage-note.zip" kage-note.zip
+zip -qr "$TEMP_DIR/kage-note.zip" src manifest.json README.md -x '*.DS_Store' 'src/icons/ico.png'
+mv "$TEMP_DIR/kage-note.zip" build/kage-note.zip
+echo "Built build/kage-note.zip (version $VERSION)"

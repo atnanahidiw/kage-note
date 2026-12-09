@@ -10,7 +10,7 @@ KageNote is a browser extension for quick Markdown notes. It runs in Chromium-ba
 
 ## Install and use
 
-1. Open your browser's extensions page (for example `chrome://extensions` or `edge://extensions`), enable **Developer mode**, and select **Load unpacked**. Choose this directory.
+1. Unzip `kage-note.zip` to a folder you will keep (or clone this repository). Open your browser's extensions page (for example `chrome://extensions`, `brave://extensions` or `edge://extensions`), enable **Developer mode**, and select **Load unpacked**. Choose the unzipped folder.
 2. Open KageNote’s Options and choose a folder, for example a new folder named KageNote. If the browser later asks you to grant permission again, use **Reconnect folder**.
 3. Open a supported webpage. Hover over the center of the top edge, hold **K** and **N** together to toggle the panel, or click the toolbar button. The panel auto-hides after the pointer leaves and the note no longer has focus. To toggle while the note is focused, click the webpage first or press Esc to close. On restricted pages, the toolbar or browser command opens a standalone editor.
 4. Use the arrows to switch between five workspaces. Click the current title to rename it. Notes autosave as you type. Use the eye icon for Markdown preview and the menu icon for History, iCloud conflicts, and Options. Restore a backup from Options into an empty folder. This activates the restored folder and applies its settings.
