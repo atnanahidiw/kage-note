@@ -672,3 +672,20 @@ article { overflow-wrap: anywhere; }
   margin-top: 5px;
   font-size: 11px;
 }
+
+.editor #render details {
+  margin-block: .6em;
+}
+
+.editor #render details > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.editor #render details > :not(summary) {
+  margin-inline-start: 1.1em;
+}
+
+.editor #render :is(ul, ol) :is(ul, ol) {
+  margin-block: .2em;
+}

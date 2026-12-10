@@ -107,3 +107,26 @@ test('editor fold ranges preserve headings, include subsections, and ignore fenc
   assert.equal(foldedText(10), '\nPeer text');
   assert.equal(state.doc.toString(), source);
 });
+
+test('renders details blocks, nested lists, links inside emphasis and autolinks', () => {
+  const root = render([
+    '*[workdir](https://example.com/a)*', '',
+    '<details>', '<summary><b>projects</b></summary>', '',
+    '- [planta](https://example.com/p)', '',
+    '- [chrome-ext](https://example.com/c)',
+    '  - [unowx](https://example.com/u)',
+    '  - <https://example.com/auto#x>', '',
+    '</details>',
+  ].join('\n'));
+  const [para, details] = root.children;
+  assert.equal(para.children.find(node => node.tag === 'em').children.find(node => node.tag === 'a').href, 'https://example.com/a');
+  assert.equal(details.tag, 'details');
+  const [summary, list] = details.children;
+  assert.equal(summary.tag, 'summary');
+  assert.equal(summary.children.find(node => node.tag === 'strong').textContent, 'projects');
+  assert.equal(list.children.length, 2);
+  const nested = list.children[1].children.find(node => node.tag === 'ul');
+  assert.equal(nested.children.length, 2);
+  assert.equal(nested.children[1].children.find(node => node.tag === 'a').href, 'https://example.com/auto#x');
+  assert.equal(list.children[0].children.some(node => node.tag === 'input'), false);
+});
