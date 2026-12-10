@@ -30,7 +30,7 @@ test('waits for the extension editor before posting to a newly opened frame', as
       createElement(tag) {
         if (tag !== 'iframe') return {style: {}, attachShadow: () => shadow, remove() { this.removed = true; }};
         frame = {
-          style: {}, addEventListener() {}, remove() { this.removed = true; },
+          style: {}, addEventListener() {}, focus() {}, remove() { this.removed = true; },
           contentWindow: {
             postMessage(data, targetOrigin) {
               assert.equal(targetOrigin, frameOrigin, 'message posted before frame navigation completed');

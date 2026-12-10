@@ -78,6 +78,8 @@
 
   function notifyVisibility() {
     if (!frameReady) return;
+    // Move keyboard focus into the panel so its shortcuts (arrows switch workspace) work right away.
+    if (visible && !modalOpen) frame.focus({preventScroll: true});
     frame.contentWindow.postMessage({type: 'kagenote-visibility', visible, focus: visible && focusOnOpen}, origin);
   }
 
@@ -127,7 +129,7 @@
     clearTimeout(hideTimer);
     if (visible && !modalOpen && !overFrame) {
       hideTimer = setTimeout(() => {
-        if (!overFrame && document.activeElement !== host) requestHide(true);
+        if (!overFrame) requestHide(true);
       }, settings.hide);
     }
   }

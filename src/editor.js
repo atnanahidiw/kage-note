@@ -600,7 +600,8 @@ document.addEventListener('keydown', event => {
 window.addEventListener('message', event => {
   if (!embedded || event.source !== parent) return;
   if (event.data?.type === 'kagenote-request-hide') {
-    if (event.data.hover && (document.querySelector('dialog[open]') || document.hasFocus())) return;
+    if (event.data.hover && (document.querySelector('dialog[open]') ||
+        document.activeElement?.closest?.('input, textarea, select, [contenteditable]'))) return;
     const dialog = document.querySelector('dialog[open]');
     if (dialog && !event.data.hover) { dialog.close(); return; }
     closePanel();
@@ -609,7 +610,15 @@ window.addEventListener('message', event => {
     visible = event.data.visible === true;
     if (visible && conflict && !document.querySelector('dialog[open]')) $('#conflictDialog').showModal();
     if (opening) initializeView();
-    if (visible && event.data.focus && !document.querySelector('dialog[open]')) text.focus();
+    if (visible && !document.querySelector('dialog[open]')) {
+      if (event.data.focus) text.focus();
+      else {
+        // Focus the panel itself, not the editor, so arrow keys switch workspace instead of moving a caret.
+        document.body.tabIndex = -1;
+        window.focus();
+        document.body.focus({preventScroll: true});
+      }
+    }
   } else if (event.data?.type === 'kagenote-panel-layout') {
     const root = document.documentElement;
     const {side, bottom, width} = event.data;
