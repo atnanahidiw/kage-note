@@ -19,7 +19,7 @@ Keep the listing text free of browser and store brand names. Edge rejects listin
 
 ## Package
 
-Upload `kage-note.zip` from the project root to every store. `scripts/build-release.sh` builds it and bumps the version. (`webstore/kagenote.zip` is an older build.)
+Upload `build/kage-note.zip` to every store. `scripts/build-release.sh` builds it and bumps the version. Commit the zip so the website and README download link (`https://github.com/atnanahidiw/kage-note/raw/main/build/kage-note.zip`) serve the current build. (`webstore/kagenote.zip` is an older build.)
 
 - The manifest is at the archive root, with no `update_url` and no remote code.
 - `src/icons/ico.png` (unused 2.6 MB source artwork) is excluded.
@@ -114,7 +114,7 @@ The extension makes no network requests of its own. The single "storage" permiss
 ## Opera add-ons: step by step
 
 1. **Account.** Sign in at <https://addons.opera.com/developer/> with an Opera account (free). If you plan to automate uploads later, give the account a password, not only Google sign-in.
-2. **Package.** Run `scripts/build-release.sh` and use `kage-note.zip` from the project root. Opera accepts the same Manifest V3 zip as the other stores. Check that the manifest `name` is "KageNote", with no "Opera" in it.
+2. **Package.** Run `scripts/build-release.sh` and use `build/kage-note.zip`. Opera accepts the same Manifest V3 zip as the other stores. Check that the manifest `name` is "KageNote", with no "Opera" in it.
 3. **Upload.** In the developer dashboard choose **Upload extension**, select the zip, and fill in:
    - **Name:** KageNote · **Category:** Productivity · **Language:** English
    - **Summary:** the short description above (113 characters).
