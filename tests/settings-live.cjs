@@ -54,4 +54,19 @@ test('saves independent settings changes and sends the latest layout to open tab
   assert((await save('startupWorkspace', '3')).ok);
   assert.equal(settings.startupWorkspace, '3');
   assert.equal((await save('startupWorkspace', '5')).ok, false);
+
+  function toggleEdge(sender) {
+    return new Promise(resolve => {
+      const message = {target: 'worker', op: 'toggle-edge'};
+      for (const listener of messages) listener(message, sender, resolve);
+    });
+  }
+  const page = {id: chrome.runtime.id, tab: {id: 7}};
+  const editor = {id: chrome.runtime.id, url: extensionURL('src/editor.html')};
+  const edgeUpdates = await Promise.all([toggleEdge(page), toggleEdge(editor), save('side', 'right')]);
+  assert(edgeUpdates.every(update => update.ok));
+  assert.equal(settings.edgeEnabled, true);
+  assert.equal(settings.side, 'right');
+  assert.equal((await toggleEdge(editor)).ok, true);
+  assert.equal(broadcasts.at(-1).message.settings.edgeEnabled, false);
 });

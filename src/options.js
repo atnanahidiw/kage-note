@@ -1,4 +1,6 @@
 const $=s=>document.querySelector(s);
+const shortcutModifier = noteShortcutModifier() === 'Meta' ? '⌘' : 'Ctrl';
+for (const label of document.querySelectorAll('[data-shortcut-modifier]')) label.textContent = shortcutModifier;
 const hasDirectoryPicker = typeof window.showDirectoryPicker === 'function';
 const directoryPickerError = 'Folder access is unavailable. See the browser instructions under Notes folder.';
 $('#folderPickerHelp').hidden = hasDirectoryPicker;
@@ -47,14 +49,19 @@ const numericSettings = {
   historyMinutes: [0, 55, 5, 5],
 };
 const selectSettings = ['side', 'verticalPosition', 'theme', 'startupWorkspace', 'startupView'];
+const edgeDetection = $('#edgeEnabled');
+let savedEdgeEnabled = true;
 let pendingSettings = Promise.resolve();
+
+function showEdgeDetection(value) {
+  savedEdgeEnabled = value !== false;
+  edgeDetection.value = String(savedEdgeEnabled);
+}
 
 function showPreferences(settings) {
   for (const name of [...selectSettings, ...Object.keys(numericSettings)]) $('#' + name).value = settings[name];
   for (const box of document.querySelectorAll('#zones input')) box.checked = settings.zones.includes(box.value);
-  $('#chord').value = settings.chord.join(' ');
-  $('#edgeDisableChord').value = settings.edgeDisableChord.join(' ');
-  $('#edgeEnableChord').value = settings.edgeEnableChord.join(' ');
+  showEdgeDetection(settings.edgeEnabled);
   for (const group of document.querySelectorAll('#preferences fieldset')) group.disabled = false;
 }
 
@@ -65,48 +72,21 @@ function updateSetting(name, value, status = $('#status')) {
     if (!result?.ok) throw Error(result?.error || 'Could not save the setting.');
   });
   pendingSettings = save.catch(() => {});
-  return save.then(() => { status.textContent = 'Saved.'; }, error => {
+  return save.then(() => {
+    status.textContent = 'Saved.';
+    return true;
+  }, error => {
     status.textContent = error.message;
+    return false;
   });
 }
 
-function saveChord() {
-  const field = $('#chord');
-  const chord = field.value.toLowerCase().trim().split(/\s+/);
-  if (chord.length !== 2 || chord[0] === chord[1] || chord.some(key => !/^[a-z]$/.test(key))) {
-    $('#chordStatus').textContent = 'Enter two different letters.';
-    return;
-  }
-  field.value = chord.join(' ');
-  updateSetting('chord', chord, $('#chordStatus'));
-}
-
-$('#chord').addEventListener('change', saveChord);
-
-const parseChord = field => field.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
-const covers = (outer, inner) => inner.every(key => outer.includes(key));
-function saveEdgeChord(name, otherName) {
-  const field = $('#' + name), status = $('#edgeStatus');
-  const chord = parseChord(field), other = parseChord($('#' + otherName)), toggle = parseChord($('#chord'));
-  if (chord.length < 2 || chord.length > 4 || new Set(chord).size !== chord.length || chord.some(key => !/^[a-z]$/.test(key))) {
-    status.textContent = 'Enter two to four different letters.';
-    return;
-  }
-  if (covers(chord, toggle) && covers(toggle, chord)) {
-    status.textContent = 'This is the page shortcut. Choose different letters.';
-    return;
-  }
-  if (covers(chord, other) || covers(other, chord)) {
-    status.textContent = 'The enable and disable shortcuts cannot contain each other.';
-    return;
-  }
-  field.value = chord.join(' ');
-  updateSetting(name, chord, status);
-}
-$('#edgeDisableChord').addEventListener('change', () => saveEdgeChord('edgeDisableChord', 'edgeEnableChord'));
-$('#edgeEnableChord').addEventListener('change', () => saveEdgeChord('edgeEnableChord', 'edgeDisableChord'));
-$('#preferences').addEventListener('change', ({target}) => {
-  if (target.closest('#zones')) {
+$('#preferences').addEventListener('change', async ({target}) => {
+  if (target === edgeDetection) {
+    target.disabled = true;
+    if (!await updateSetting(target.id, target.value === 'true')) target.value = String(savedEdgeEnabled);
+    target.disabled = false;
+  } else if (target.closest('#zones')) {
     updateSetting('zones', [...document.querySelectorAll('#zones input:checked')].map(box => box.value));
   } else if (selectSettings.includes(target.id)) {
     updateSetting(target.id, target.value);
@@ -117,6 +97,13 @@ $('#preferences').addEventListener('change', ({target}) => {
       : fallback;
     target.value = value;
     updateSetting(target.id, value);
+  }
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  const settings = changes.settings;
+  if (area === 'local' && settings && settings.oldValue?.edgeEnabled !== settings.newValue?.edgeEnabled) {
+    showEdgeDetection(settings.newValue?.edgeEnabled);
   }
 });
 
@@ -183,51 +170,6 @@ $('#restoreBackup').onclick = async () => {
 
 chrome.commands.getAll().then(commands=>{const cmd=commands.find(c=>c.name==='toggle-note');$('#binding').textContent='Browser shortcut: '+(cmd?.shortcut||'Not assigned');});
 
-// Record a shortcut by holding its letters. Two-letter targets save as soon as both are down;
-// longer ones save when the keys are released.
-let recording = null;
-const keys = new Set(), seen = new Set();
-function startRecording(target) {
-  recording = target;
-  keys.clear();
-  seen.clear();
-  target.status.textContent = `Hold ${target.min === target.max ? target.min : `${target.min} to ${target.max}`} different letters together, or press Esc to cancel.`;
-}
-function finishRecording() {
-  const target = recording;
-  recording = null;
-  target.field.value = [...seen].join(' ');
-  target.save();
-}
-const recorders = [
-  ['#record', {field: $('#chord'), status: $('#chordStatus'), min: 2, max: 2, save: saveChord}],
-  ['#recordEdgeDisable', {field: $('#edgeDisableChord'), status: $('#edgeStatus'), min: 2, max: 4,
-    save: () => saveEdgeChord('edgeDisableChord', 'edgeEnableChord')}],
-  ['#recordEdgeEnable', {field: $('#edgeEnableChord'), status: $('#edgeStatus'), min: 2, max: 4,
-    save: () => saveEdgeChord('edgeEnableChord', 'edgeDisableChord')}],
-];
-for (const [selector, target] of recorders) $(selector).onclick = () => startRecording(target);
-document.addEventListener('keydown', event => {
-  if (!recording || event.isComposing || event.repeat) return;
-  event.preventDefault();
-  if (event.key === 'Escape') { recording.status.textContent = 'Recording canceled.'; recording = null; return; }
-  const key = typeof event.key === 'string' ? event.key.toLowerCase() : '';
-  if (!/^[a-z]$/.test(key) || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) {
-    keys.clear();
-    seen.clear();
-    recording.status.textContent = 'Use letters without modifiers.';
-    return;
-  }
-  keys.add(key);
-  seen.add(key);
-  if (seen.size === recording.max) finishRecording();
-});
-document.addEventListener('keyup', event => {
-  if (typeof event.key !== 'string') return;
-  keys.delete(event.key.toLowerCase());
-  if (recording && !keys.size && seen.size >= recording.min) finishRecording();
-});
-
 // Show the shortcuts page address for the browser in use; chrome:// works in every Chromium browser as a fallback.
 {
   const ua = navigator.userAgent;
@@ -236,4 +178,3 @@ document.addEventListener('keyup', event => {
   const page = document.getElementById('shortcutsPage');
   if (page) page.textContent = `${scheme}://extensions/shortcuts`;
 }
-window.addEventListener('blur', () => keys.clear());

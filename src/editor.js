@@ -1,6 +1,7 @@
 const $=s=>document.querySelector(s),text=createNoteInput($('#text')),status=$('#status');const embedded=parent!==window;document.documentElement.classList.toggle('embedded-note',embedded);let anchor='', visible=!embedded, composing=false, switching=false, closing=false, loadedId=null, draftTitle=null, rememberedId=null;let spaces=[],current=0,revision=0,base='',dirty=false,timer,saving=null,refreshing=false,selected=null,historyCurrent='',historyEntries=[],requestId=0,conflict=null;let contextLost = false;
 let refreshTimer;
 let renaming;
+let hasFileCopies = false;
 const titleButton = $('#space');
 const titleInput = $('#spaceName');
 function markContextLost(error) {
@@ -46,6 +47,9 @@ function message(error) {
     setStatus(error.message || error, 'alert');
   }
 }
+function showFileConflictsButton() {
+  $('#fileConflicts').hidden = !hasFileCopies || !loadedId || switching || loadedId !== spaces[current]?.id;
+}
 function label() {
   const space = spaces[current];
   const title = $('#space');
@@ -55,7 +59,8 @@ function label() {
   title.title = `Rename ${title.textContent}`;
   $('#prev').disabled = $('#next').disabled = switching || spaces.length < 2;
   $('#preview').disabled = switching;
-  $('#history').disabled = $('#fileConflicts').disabled = !loadedId || switching;
+  $('#history').disabled = !loadedId || switching;
+  showFileConflictsButton();
 }
 async function load() {
   if (closing || switching || saving || (dirty && loadedId)) return;
@@ -93,6 +98,7 @@ async function read() {
     const workspaceChanged = loadedId !== id;
     if (workspaceChanged) anchor = '';
     loadedId = id;
+    hasFileCopies = value.hasFileCopies === true;
     $('#connectFolder').hidden = true;
     base = value.content;
     if (!value.external) anchor = base;
@@ -117,6 +123,10 @@ async function read() {
     }
     return true;
   } catch (error) {
+    if (request === requestId && id === spaces[current]?.id) {
+      hasFileCopies = false;
+      showFileConflictsButton();
+    }
     message(error);
     $('#connectFolder').hidden = false;
     return false;
@@ -228,7 +238,27 @@ async function move(direction) {
 }
 $('#prev').onclick = () => move(-1);
 $('#next').onclick = () => move(1);
-$('#menu').onclick = () => $('#menuDialog').showModal();
+$('#menu').onclick = async () => {
+  $('#menuDialog').showModal();
+  const id = loadedId;
+  if (!id || switching) return;
+  let files;
+  try {
+    files = await rpc('file-conflicts', {id});
+  } catch {
+    // Keep the item hidden when the current folder cannot be checked.
+  }
+  if (id !== loadedId || id !== spaces[current]?.id) return;
+  hasFileCopies = Boolean(files?.length);
+  showFileConflictsButton();
+};
+async function toggleEdgeDetection() {
+  try {
+    await rpc('toggle-edge');
+  } catch (error) {
+    message(error);
+  }
+}
 async function openOptions() {
   try {
     await chrome.runtime.openOptionsPage();
@@ -490,6 +520,8 @@ $('#fileConflicts').onclick = async () => {
   try {
     const files = await rpc('file-conflicts', {id});
     if (request !== fileReviewRequest || !fileDialog.open) return;
+    hasFileCopies = files.length > 0;
+    showFileConflictsButton();
     const metadata = files.filter(file => file.kind === 'metadata');
     const notes = files.filter(file => file.kind === 'note');
     const list = $('#metadataCopies');
@@ -576,6 +608,11 @@ async function closePanel() {
     }
   }
 }
+function dismissPanel() {
+  const dialog = document.querySelector('dialog[open]');
+  if (dialog) dialog.close();
+  else closePanel();
+}
 label();
 text.addEventListener('compositionstart', () => { composing = true; clearTimeout(timer); });
 text.addEventListener('compositionend', () => { composing = false; if (dirty) timer = setTimeout(save, 500); });
@@ -586,6 +623,16 @@ document.addEventListener('keydown', event => {
   }
 });
 document.addEventListener('keydown', event => {
+  const shortcut = noteShortcutKey(event);
+  if (shortcut === "'" || (shortcut === '/' && embedded)) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat && !composing) {
+      if (shortcut === '/') dismissPanel();
+      else toggleEdgeDetection();
+    }
+    return;
+  }
   if (event.defaultPrevented || event.isComposing || event.repeat || event.ctrlKey ||
       event.metaKey || event.shiftKey ||
       !['ArrowLeft', 'ArrowRight'].includes(event.key) ||
@@ -602,9 +649,8 @@ window.addEventListener('message', event => {
   if (event.data?.type === 'kagenote-request-hide') {
     if (event.data.hover && (document.querySelector('dialog[open]') ||
         document.activeElement?.closest?.('input, textarea, select, [contenteditable]'))) return;
-    const dialog = document.querySelector('dialog[open]');
-    if (dialog && !event.data.hover) { dialog.close(); return; }
-    closePanel();
+    if (event.data.hover) closePanel();
+    else dismissPanel();
   } else if (event.data?.type === 'kagenote-visibility') {
     const opening = !visible && event.data.visible === true;
     visible = event.data.visible === true;
@@ -645,17 +691,21 @@ if (embedded) {
   parent.postMessage('kagenote-ready', '*');
 }
 
-async function refreshTheme() {
+let themeLoaded = false;
+function showEditorTheme(theme) {
+  themeLoaded = true;
+  document.documentElement.style.colorScheme = theme === 'light' ? 'light' : theme === 'dark' ? 'dark' : 'light dark';
+}
+async function loadEditorTheme() {
   try {
     const {theme} = await rpc('settings');
-    document.documentElement.style.colorScheme = theme === 'light' ? 'light' : theme === 'dark' ? 'dark' : 'light dark';
+    if (!themeLoaded) showEditorTheme(theme);
   } catch (error) {
-    // Keep the current theme if a preferences message fails during reload.
+    // Keep the current preferences if the extension was reloaded.
     if (contextLost && (dirty || draftTitle)) message(error);
   }
 }
-refreshTheme();
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes.settings) refreshTheme();
+  if (area === 'local' && changes.settings) showEditorTheme(changes.settings.newValue?.theme);
 });
-if (new URLSearchParams(location.search).has('incognito-fallback')) $('#fallback').hidden = false;
+loadEditorTheme();

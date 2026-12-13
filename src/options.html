@@ -68,7 +68,15 @@
 
       <fieldset disabled aria-describedby="trigger-help">
         <legend>Pointer triggers</legend>
-        <p id="trigger-help" class="hint">Select the edges or corners that open the panel. Clear all positions to open it without hovering.</p>
+        <div class="field-grid">
+          <label>Edge detection
+            <select id="edgeEnabled">
+              <option value="true">Enabled</option>
+              <option value="false">Disabled</option>
+            </select>
+          </label>
+        </div>
+        <p id="trigger-help" class="hint">Select the edges or corners that open the panel when edge detection is enabled.</p>
         <div id="zones" class="trigger-grid">
           <label><input type="checkbox" value="top-left">Top left</label>
           <label><input type="checkbox" value="top-center">Top center</label>
@@ -96,31 +104,11 @@
         <p class="hint">If triggers are unavailable, check site access in extension details. Local pages require <strong>Allow access to file URLs</strong>.</p>
       </fieldset>
 
-      <fieldset disabled aria-describedby="chord-help">
+      <fieldset>
         <legend>Keyboard shortcuts</legend>
-        <div class="button-row align-end">
-          <label class="chord-field">Page shortcut
-            <input id="chord" type="text" placeholder="k n" autocomplete="off" spellcheck="false">
-          </label>
-          <button id="record" type="button">Record chord</button>
-        </div>
-        <p id="chord-help" class="hint">Hold two different letters together to toggle the panel.</p>
-        <div class="button-row align-end">
-          <label class="chord-field">Disable edge detection
-            <input id="edgeDisableChord" type="text" placeholder="k n d" autocomplete="off" spellcheck="false">
-          </label>
-          <button id="recordEdgeDisable" type="button">Record</button>
-        </div>
-        <div class="button-row align-end">
-          <label class="chord-field">Enable edge detection
-            <input id="edgeEnableChord" type="text" placeholder="k n e" autocomplete="off" spellcheck="false">
-          </label>
-          <button id="recordEdgeEnable" type="button">Record</button>
-        </div>
-        <p class="hint">Each shortcut is two to four different letters held together and works on its own. Defaults: K N D disables, K N E enables.</p>
-        <p id="edgeStatus" role="status"></p>
+        <p><kbd><span data-shortcut-modifier>Cmd or Ctrl</span>+/</kbd> shows or hides the panel.</p>
+        <p><kbd><span data-shortcut-modifier>Cmd or Ctrl</span>+'</kbd> toggles edge detection.</p>
         <p class="hint">Use Left or Right to switch workspaces. While editing, hold Alt with the arrow key.</p>
-        <p id="chordStatus" role="status"></p>
         <p id="binding"></p>
         <p class="hint">Change the browser command on your browser's extension shortcuts page: <code id="shortcutsPage">chrome://extensions/shortcuts</code></p>
       </fieldset>
@@ -160,6 +148,7 @@
   <script src="workspace-files.js"></script>
   <script src="line-diff.js"></script>
   <script src="backup.js"></script>
+  <script src="shortcuts.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

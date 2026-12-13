@@ -1,6 +1,6 @@
 importScripts('workspace-files.js', 'vendor/jsdiff.js', 'line-diff.js');
 
-const defaults = {side:'right',verticalPosition:'top',width:360,zones:['top-center'],hover:200,hide:600,chord:['k','n'],edgeEnabled:true,edgeDisableChord:['k','n','d'],edgeEnableChord:['k','n','e'],depth:18,length:128,retention:100,historyHours:0,historyMinutes:5,theme:'system',startupWorkspace:'last',startupView:'editor'};
+const defaults = {side:'right',verticalPosition:'top',width:360,zones:['top-center'],hover:200,hide:600,edgeEnabled:true,depth:18,length:128,retention:100,historyHours:0,historyMinutes:5,theme:'system',startupWorkspace:'last',startupView:'editor'};
 let queue=Promise.resolve();
 function db(){return new Promise((resolve,reject)=>{const r=indexedDB.open('kagenote',1);r.onupgradeneeded=()=>r.result.createObjectStore('handles');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
 async function directory(){const d=await db();const h=await new Promise((resolve,reject)=>{const r=d.transaction('handles').objectStore('handles').get('directory');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});if(!h||await h.queryPermission({mode:'readwrite'})!=='granted')throw Error('Choose or reconnect the folder in Options.');return h;}
@@ -466,13 +466,15 @@ async function operate(m) {
   if (m.op === 'file-conflicts') return fileCopies(d, workspaces, metadata);
   const current = await snapshot(d, metadata, m.base);
   switch (m.op) {
-    case 'read':
+    case 'read': {
+      const copies = m.includeHistory === false ? await fileCopies(d, workspaces, metadata) : undefined;
       return {space, content: current.content, history: m.includeHistory === false ? undefined : historyWithoutNoops(current.external ? (current.previous === null ? [] : [
           entry(space, space.revision, current.content, current.previous, new Date().toISOString()), ...current.history
         ]) : current.history),
-        hasFileConflicts: m.includeHistory === false
-          ? (await fileCopies(d, workspaces, metadata)).some(file => !file.reviewed) : undefined,
+        hasFileCopies: copies && copies.length > 0,
+        hasFileConflicts: copies?.some(file => !file.reviewed),
         external: current.external, historyUnavailable: current.external && current.previous === null};
+    }
     case 'review-file-conflict': {
       const copy = await reviewCopy(d, workspaces, metadata, m.name);
       return {copy, content: current.content, hash: current.digest, revision: space.revision};
@@ -533,14 +535,20 @@ function validHistoryIntervalSetting(name, value) {
   if (name === 'historyMinutes') return Number.isInteger(value) && value >= 0 && value <= 55 && value % 5 === 0;
   if (name === 'startupWorkspace') return ['last', '0', '1', '2', '3', '4'].includes(value);
   if (name === 'startupView') return ['editor', 'preview'].includes(value);
-  if (name === 'edgeDisableChord' || name === 'edgeEnableChord') {
-    return Array.isArray(value) && value.length >= 2 && value.length <= 4 &&
-      value.every(key => typeof key === 'string' && /^[a-z]$/.test(key)) && new Set(value).size === value.length;
-  }
+  if (name === 'edgeEnabled') return typeof value === 'boolean';
   return true;
 }
 
 let settingsQueue = Promise.resolve();
+function saveSettings(change) {
+  const update = settingsQueue.then(async () => {
+    const {settings} = await chrome.storage.local.get('settings');
+    await chrome.storage.local.set({settings: {...settings, ...change(settings)}});
+  });
+  settingsQueue = update.catch(() => {});
+  return update;
+}
+
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (message?.target !== 'worker' || message.op !== 'update-setting') return;
   if (sender.id !== chrome.runtime.id || sender.url !== chrome.runtime.getURL('src/options.html') ||
@@ -548,12 +556,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     reply({ok: false, error: 'Invalid setting request.'});
     return;
   }
-  const update = settingsQueue.then(async () => {
-    const {settings} = await chrome.storage.local.get('settings');
-    await chrome.storage.local.set({settings: {...settings, [message.name]: message.value}});
-  });
-  settingsQueue = update.catch(() => {});
-  update.then(() => reply({ok: true}), error => reply({ok: false, error: errorMessage(error)}));
+  saveSettings(() => ({[message.name]: message.value}))
+    .then(() => reply({ok: true}), error => reply({ok: false, error: errorMessage(error)}));
   return true;
 });
 
@@ -591,16 +595,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (message.op === 'settings') {
     return respond(chrome.storage.local.get('settings').then(({settings}) => ({...defaults, ...settings})));
   }
-  if (message.op === 'set-edge' && sender.tab && typeof message.enabled === 'boolean') {
-    return respond((async () => {
-      await settingsQueue;
-      const update = settingsQueue.then(async () => {
-        const {settings} = await chrome.storage.local.get('settings');
-        await chrome.storage.local.set({settings: {...settings, edgeEnabled: message.enabled}});
-      });
-      settingsQueue = update.catch(() => {});
-      await update;
-    })());
+  if (message.op === 'toggle-edge' && (sender.tab || sender.url === chrome.runtime.getURL('src/editor.html'))) {
+    return respond(saveSettings(settings => ({edgeEnabled: settings?.edgeEnabled === false})));
   }
   if (message.op === 'check-folder' && sender.url === chrome.runtime.getURL('src/options.html')) {
     return respond((async () => {
@@ -658,14 +654,56 @@ async function toggle(tab){
     try{await chrome.tabs.sendMessage(tab.id,{type:'toggle'});return;}catch{}
     // Tabs opened before the extension was installed or reloaded have no live content script; inject one and retry.
     try{
-      await chrome.scripting.executeScript({target:{tabId:tab.id},files:['src/content.js']});
+      await chrome.scripting.executeScript({target:{tabId:tab.id},files:['src/shortcuts.js','src/content.js']});
       await new Promise(r=>setTimeout(r,150));
       await chrome.tabs.sendMessage(tab.id,{type:'toggle'});
       return;
     }catch{}
   }
-  const url=chrome.runtime.getURL('src/editor.html')+(tab?.incognito?'?incognito-fallback=1':'');
-  if(tab?.incognito){const windows=await chrome.windows.getAll();const normal=windows.find(w=>!w.incognito);if(normal)await chrome.tabs.create({windowId:normal.id,url});else await chrome.windows.create({url,incognito:false});}
-  else await chrome.tabs.create({url});
+  if(tab?.id!==undefined&&armed.has(tab.id)){await openWindow(tab);return;}
+  await notifyUnavailable(tab);
+}
+// The panel cannot open here (restricted page, or an incognito tab where extension pages are blocked).
+// Say so on the toolbar tooltip and badge; a second click or shortcut press soon after opens the editor in a window of its own.
+const armed=new Map(),ARMED_MS=8000;
+function pageLabel(url){
+  try{const u=new URL(url);return u.protocol==='http:'||u.protocol==='https:'?u.host:u.protocol==='file:'?'this file':u.host?`${u.protocol}//${u.host}`:u.protocol+u.pathname;}catch{return 'this page';}
+}
+async function notifyUnavailable(tab){
+  if(tab?.id===undefined)return;
+  // A popup from the toolbar button is easier to notice than a tooltip; fall back to the badge if the browser refuses it.
+  try{
+    await chrome.action.setPopup({tabId:tab.id,popup:`src/popup.html?tab=${tab.id}&label=${encodeURIComponent(pageLabel(tab.url))}`});
+    await chrome.action.openPopup({windowId:tab.windowId});
+    setTimeout(()=>resetPopup(tab.id),30000);
+    return;
+  }catch{await resetPopup(tab.id);}
+  const tabId=tab.id,title=`Thy retainer is forbidden entry to ${pageLabel(tab.url)}. Click once more, and it shall answer in a window of its own.`;
+  clearTimeout(armed.get(tabId));
+  armed.set(tabId,setTimeout(()=>{armed.delete(tabId);chrome.action.setBadgeText({tabId,text:''}).catch(()=>{});chrome.action.setTitle({tabId,title:''}).catch(()=>{});},ARMED_MS));
+  try{
+    await chrome.action.setTitle({tabId,title});
+    await chrome.action.setBadgeBackgroundColor({tabId,color:'#ec5865'});
+    await chrome.action.setBadgeText({tabId,text:'!'});
+  }catch{}
+}
+function resetPopup(tabId){return chrome.action.setPopup({tabId,popup:''}).catch(()=>{});}
+chrome.runtime.onMessage.addListener((message,sender,reply)=>{
+  if(message?.target!=='worker'||(message.op!=='open-window'&&message.op!=='popup-closed'))return;
+  if(sender.id!==chrome.runtime.id||sender.url?.split('?')[0]!==chrome.runtime.getURL('src/popup.html')||!Number.isInteger(message.tabId))return;
+  resetPopup(message.tabId);
+  if(message.op==='popup-closed'){reply({ok:true});return;}
+  chrome.tabs.get(message.tabId).then(openWindow).then(()=>reply({ok:true}),()=>reply({ok:false}));
+  return true;
+});
+async function openWindow(tab){
+  clearTimeout(armed.get(tab.id));armed.delete(tab.id);
+  chrome.action.setBadgeText({tabId:tab.id,text:''}).catch(()=>{});chrome.action.setTitle({tabId:tab.id,title:''}).catch(()=>{});
+  const url=chrome.runtime.getURL('src/editor.html');
+  // Extension pages cannot load in incognito tabs, so an incognito tab opens the editor in a regular window.
+  if(tab.incognito){
+    const normal=(await chrome.windows.getAll()).find(w=>!w.incognito);
+    if(normal)await chrome.tabs.create({windowId:normal.id,url});else await chrome.windows.create({url,incognito:false});
+  }else await chrome.tabs.create({url});
 }
 chrome.action.onClicked.addListener(toggle);chrome.commands.onCommand.addListener(async c=>{if(c==='toggle-note'){const [tab]=await chrome.tabs.query({active:true,lastFocusedWindow:true});await toggle(tab);}});chrome.runtime.onInstalled.addListener(()=>chrome.storage.local.setAccessLevel({accessLevel:'TRUSTED_CONTEXTS'}));

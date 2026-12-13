@@ -45,6 +45,7 @@
         "file:///*"
       ],
       "js": [
+        "src/shortcuts.js",
         "src/content.js"
       ]
     }

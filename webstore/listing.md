@@ -46,7 +46,7 @@ Kage means "shadow." KageNote serves quietly at the edge of every page. Summon i
 
 THE SUMMONING
 • Hover at the top center of a page, or at any edge or corner you appoint
-• Hold K and N together
+• Press Cmd+/ on Mac or Ctrl+/ elsewhere
 • Press Alt+Shift+N, or click the toolbar button
 Where the browser forbids entry, your retainer answers in a window of its own.
 
@@ -103,7 +103,7 @@ KageNote handles user-entered note text, workspace titles and revision history. 
 No account or credentials are required.
 
 1. Open the extension's Options page and click "Choose folder". Select an empty local folder and allow read and write access (this uses the File System Access API).
-2. Open any normal http or https webpage. Hold K and N together, hover at the top center, or click the toolbar button. The notepad opens with a starter note.
+2. Open any normal http or https webpage. Press Cmd+/ on Mac or Ctrl+/ elsewhere. You can also hover at the top center or click the toolbar button. The notepad opens with a starter note.
 3. Edit the note and wait for "Saved". The folder now contains files such as "1 Shodaime.md" plus hidden metadata.
 4. Click the eye icon to preview Markdown. Use the arrow buttons to switch workspaces.
 5. Open Menu → History after an edit and select a revision to review or restore it.
@@ -125,7 +125,7 @@ The extension makes no network requests of its own. The single "storage" permiss
    - **Privacy policy URL** and **support contact**, if asked: <https://kagenote.pages.dev/privacy_policy/> and your support email.
 4. **Notes to the reviewer.** Paste:
 
-   > No account is needed. Open the extension's Options page, click "Choose folder" and pick an empty local folder (File System Access API). Then open any http(s) page and click the toolbar button, or hold K and N together. Notes save as .md files in that folder.
+   > No account is needed. Open the extension's Options page, click "Choose folder" and pick an empty local folder (File System Access API). Then open any http(s) page and click the toolbar button, or press Cmd+/ on Mac or Ctrl+/ elsewhere. Notes save as .md files in that folder.
    >
    > Minified code: src/vendor/codemirror.js is a bundle of the third-party CodeMirror 6 and Lezer libraries (MIT; versions and licences in src/vendor/CODEMIRROR-LICENSES.md) plus KageNote's readable entry file src/vendor/codemirror-entry.mjs. To rebuild it byte for byte: scripts/build-codemirror.sh --check (Node.js and npm; esbuild 0.28.2 with the pinned package versions). src/vendor/jsdiff.js is the unmodified jsdiff library (BSD-3-Clause, src/vendor/JSDIFF-LICENSE). All other code is unminified. The extension makes no network requests of its own.
 

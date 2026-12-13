@@ -22,10 +22,10 @@ class Element {
   setAttribute(name, value) { this.attributes[name] = value; }
 }
 
-function render(source) {
+function render(source, globals = {}) {
   const document = {createElement: tag => new Element(tag), createTextNode: text => ({tag: '#text', text})};
   const root = new Element('article');
-  const context = vm.createContext({document, URL, source, root});
+  const context = vm.createContext({document, URL, source, root, ...globals});
   vm.runInContext(fs.readFileSync('src/markdown.js', 'utf8'), context);
   vm.runInContext('markdown(source, root)', context);
   return root;
@@ -40,12 +40,33 @@ test('renders Markdown safely inside a collapsible section', () => {
   ].join('\n'));
   assert.deepEqual(root.children.map(node => node.tag), ['h1', 'div']);
   const section = root.children[1];
-  assert.deepEqual(section.children.map(node => node.tag), ['ul', 'table', 'pre', 'p']);
+  assert.deepEqual(section.children.map(node => node.tag), ['ul', 'table', 'div', 'p']);
   const paragraph = section.children.at(-1);
   assert(paragraph.children.some(node => node.tag === '#text' && node.text.includes('javascript:')));
   assert(paragraph.children.some(node => node.tag === 'button'));
   assert(!paragraph.children.some(node => node.tag === 'img'));
-  assert.equal(section.children[2].children[0].textContent, '<script>x</script>');
+  const block = section.children[2];
+  assert.equal(block.className, 'code-block');
+  assert.equal(block.children[0].tag, 'pre');
+  assert.equal(block.children[0].textContent, '<script>x</script>');
+});
+
+test('copies a fenced block with its whitespace intact and gives feedback', async () => {
+  const copies = [];
+  const text = '\tleft  \n\n  right';
+  const root = render('~~~text\n' + text + '\n~~~\n\n`inline`', {
+    navigator: {clipboard: {writeText: async value => copies.push(value)}},
+    setTimeout() {}, clearTimeout() {},
+  });
+  const [block, paragraph] = root.children;
+  const [pre, button, status] = block.children;
+  assert.equal(button.attributes['aria-label'], 'Copy code');
+  assert.equal(pre.textContent, text);
+  assert(!paragraph.children.some(node => node.tag === 'button'));
+  await button.onclick();
+  assert.deepEqual(copies, [text]);
+  assert.equal(button.attributes['data-state'], 'copied');
+  assert.equal(status.textContent, 'Code copied');
 });
 
 test('preview expands parents and folds sections without subheadings by default', () => {

@@ -160,16 +160,6 @@
   max-inline-size: 100%;
 }
 
-.options .align-end {
-  align-items: end;
-  margin-bottom: 8px;
-}
-
-.options .chord-field {
-  width: 145px;
-  max-width: 100%;
-}
-
 .options .save-row {
   margin-top: 20px;
   padding-top: 16px;

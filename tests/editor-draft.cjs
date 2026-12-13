@@ -21,6 +21,7 @@ async function verifyDraftAndClose(sessionAvailable) {
   }
   let connected = false;
   let receive;
+  let copies = [];
   const space = {id: 'one', title: 'Shodaime', revision: 0};
   const writes = [];
   const warnings = [];
@@ -30,6 +31,7 @@ async function verifyDraftAndClose(sessionAvailable) {
   const parent = {postMessage: data => parentMessages.push(data)};
   const context = vm.createContext({
     window, parent, URLSearchParams, MutationObserver: class { observe() {} }, location: {search: ''},
+    navigator: {platform: 'MacIntel'},
     document: {
       documentElement: {classList: {toggle() {}}, style: {}},
       addEventListener(type, listener, capture) {
@@ -47,7 +49,8 @@ async function verifyDraftAndClose(sessionAvailable) {
           if (message.op === 'settings') return {ok: true, value: {theme: 'system'}};
           if (!connected) return {ok: false, error: 'Choose or reconnect the folder in Options.'};
           if (message.op === 'list') return {ok: true, value: [space]};
-          if (message.op === 'read') return {ok: true, value: {space, content: 'Saved note'}};
+          if (message.op === 'read') return {ok: true, value: {space, content: 'Saved note', hasFileCopies: copies.length > 0}};
+          if (message.op === 'file-conflicts') return {ok: true, value: copies};
           if (message.op === 'save') {
             writes.push(message);
             return {ok: true, value: {space: {...space, revision: 1}, changed: true}};
@@ -66,12 +69,14 @@ async function verifyDraftAndClose(sessionAvailable) {
   });
   vm.runInContext(readFileSync('src/workspace-files.js', 'utf8'), context);
   vm.runInContext(readFileSync('src/note-input.js', 'utf8'), context);
+  vm.runInContext(readFileSync('src/shortcuts.js', 'utf8'), context);
   vm.runInContext(readFileSync('src/editor.js', 'utf8'), context);
   await vm.runInContext('visible = true; load()', context);
   assert.equal(element('#connectFolder').hidden, false);
   assert.equal(element('#status').dataset.state, 'alert');
   assert.equal(element('#space').disabled, false);
   assert(!element('#text').readOnly);
+  assert.equal(element('#fileConflicts').hidden, true);
 
   const titleButton = element('#space');
   const titleInput = element('#spaceName');
@@ -108,6 +113,13 @@ async function verifyDraftAndClose(sessionAvailable) {
   assert.deepEqual(writes.map(write => write.op), ['rename']);
   element('#useRemote').onclick();
   assert.equal(element('#status').dataset.state, 'success');
+  copies = [{kind: 'note', reviewed: true}];
+  await vm.runInContext('read()', context);
+  assert.equal(element('#fileConflicts').hidden, false);
+  copies = [];
+  await element('#menu').onclick();
+  assert.equal(element('#fileConflicts').hidden, true);
+  element('#menuDialog').close();
   connected = false;
   element('#text').value = 'Save after reconnect';
   element('#text').input();

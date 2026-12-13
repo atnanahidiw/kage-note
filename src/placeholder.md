@@ -5,7 +5,7 @@ Click the eye icon to preview this Markdown. You may edit or clear this scroll.
 
 ## Today's orders
 
-- [x] Summon the retainer (hold K and N)
+- [x] Summon the retainer (press Cmd+/ on Mac or Ctrl+/ elsewhere)
 - [ ] Entrust it with one good idea
 - [ ] Leave a link to return to
 

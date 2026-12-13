@@ -66,6 +66,59 @@ function indentOf(text) {
   return text.replace(/\t/g, '    ').length;
 }
 
+async function copyCode(text) {
+  if (navigator.clipboard && document.featurePolicy?.allowsFeature('clipboard-write') !== false) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // The embedded preview may be unable to use the async Clipboard API.
+    }
+  }
+  function writeClipboard(event) {
+    event.clipboardData.setData('text/plain', text);
+    event.preventDefault();
+  }
+  document.addEventListener('copy', writeClipboard, {once: true});
+  try {
+    return document.execCommand('copy');
+  } finally {
+    document.removeEventListener('copy', writeClipboard);
+  }
+}
+
+function codeBlock(text) {
+  const block = document.createElement('div');
+  block.className = 'code-block';
+  const pre = document.createElement('pre');
+  const code = document.createElement('code');
+  code.textContent = text;
+  pre.append(code);
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'copy-code';
+  button.title = 'Copy code';
+  button.setAttribute('aria-label', button.title);
+  const status = document.createElement('span');
+  status.className = 'copy-code-status';
+  status.setAttribute('role', 'status');
+  let resetTimer;
+  button.onclick = async () => {
+    const copied = await copyCode(text).catch(() => false);
+    clearTimeout(resetTimer);
+    button.setAttribute('data-state', copied ? 'copied' : 'error');
+    button.title = status.textContent = copied ? 'Code copied' : 'Could not copy code';
+    resetTimer = setTimeout(() => {
+      button.removeAttribute('data-state');
+      button.title = 'Copy code';
+      status.textContent = '';
+    }, 1600);
+  };
+  block.append(pre, button, status);
+  return block;
+}
+
 // Builds a (possibly nested) list starting at lines[i]; returns the index after it.
 function list(lines, i, parent) {
   const first = lines[i].match(LIST_ITEM);
@@ -111,14 +164,12 @@ function blocks(lines, root) {
     if (!l.trim()) { i++; continue; }
     let m;
     if ((m = l.match(/^ {0,3}(`{3,}|~{3,})/))) {
-      const pre = document.createElement('pre'), code = document.createElement('code'), body = [];
+      const body = [];
       const close = new RegExp('^ {0,3}' + m[1][0] + '{' + m[1].length + ',}\\s*$');
       i++;
       while (i < lines.length && !close.test(lines[i])) body.push(lines[i++]);
       if (i < lines.length) i++;
-      code.textContent = body.join('\n');
-      pre.append(code);
-      root.append(pre);
+      root.append(codeBlock(body.join('\n')));
       continue;
     }
     if (DETAILS_OPEN.test(l)) {

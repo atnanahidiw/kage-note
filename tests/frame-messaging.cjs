@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const {test} = require('node:test');
 const vm = require('node:vm');
+const contentSource = ['src/shortcuts.js', 'src/content.js'].map(file => readFileSync(file, 'utf8')).join('\n');
 
 test('waits for the extension editor before posting to a newly opened frame', async () => {
   const extensionOrigin = 'https://extension.test';
@@ -23,6 +24,7 @@ test('waits for the extension editor before posting to a newly opened frame', as
   const context = {
     URL,
     AbortController,
+    navigator: {platform: 'MacIntel'},
     clearTimeout,
     setTimeout,
     document: {
@@ -57,7 +59,7 @@ test('waits for the extension editor before posting to a newly opened frame', as
       },
     },
   };
-  await vm.runInNewContext(readFileSync('src/content.js', 'utf8'), context);
+  await vm.runInNewContext(contentSource, context);
 
   const sender = {id: 'test-extension'};
   const command = () => toggle({type: 'toggle'}, sender, () => {});
@@ -91,7 +93,7 @@ test('waits for the extension editor before posting to a newly opened frame', as
   assert.equal(backdrop.style.right, '0');
   assert.equal(backdrop.style.top, '0');
   toggle({type: 'settings-changed', settings: {
-    zones: [], theme: 'system', side: 'left', verticalPosition: 'bottom', width: 360, chord: ['k', 'n'],
+    zones: [], theme: 'system', side: 'left', verticalPosition: 'bottom', width: 360,
   }}, sender);
   assert.equal(backdrop.style.left, '0');
   assert.equal(backdrop.style.bottom, '0');
@@ -133,22 +135,83 @@ test('waits for the extension editor before posting to a newly opened frame', as
   assert.equal(backdrop.removed, true);
 
   // Autofill and password managers send key events without a key value (seen on login pages).
-  assert.doesNotThrow(() => listeners.get('keyup')({}));
-  assert.doesNotThrow(() => listeners.get('keydown')({isTrusted: true, composedPath: () => [], preventDefault() {}}));
+  assert.doesNotThrow(() => listeners.get('keydown')({isTrusted: true, metaKey: true, composedPath: () => [], preventDefault() {}}));
 
   // Reloading the extension can leave page listeners and a live-looking runtime object behind.
   context.chrome.runtime.getURL = () => { throw Error('Extension context invalidated.'); };
   let intercepted = false;
-  for (const key of ['k', 'n']) {
-    listeners.get('keydown')({
-      key, isTrusted: true, composedPath: () => [],
-      preventDefault() { intercepted = true; },
-    });
-  }
+  listeners.get('keydown')({
+    key: '/', metaKey: true, isTrusted: true, composedPath: () => [],
+    preventDefault() { intercepted = true; },
+  });
   assert.equal(intercepted, false);
   assert.equal(pageHost.removed, true);
   assert.equal(keyOptions.signal.aborted, true);
 });
+
+for (const [platform, modifier, otherModifier] of [['macOS', 'metaKey', 'ctrlKey'], ['Windows', 'ctrlKey', 'metaKey']]) {
+  test(`uses the ${platform} modifier for page and edge shortcuts`, async () => {
+    const listeners = new Map();
+    let toggles = 0;
+    let frame;
+    const context = {
+      URL,
+      AbortController,
+      navigator: {userAgentData: {platform}},
+      clearTimeout,
+      setTimeout,
+      window: {
+        addEventListener: (name, callback) => listeners.set(name, callback),
+        matchMedia: () => ({matches: false, addEventListener() {}}),
+      },
+      document: {
+        documentElement: {append() {}},
+        createElement(tag) {
+          const node = {
+            style: {}, addEventListener() {}, remove() { this.removed = true; },
+            attachShadow: () => ({append() {}, querySelectorAll: () => []}),
+          };
+          if (tag === 'iframe') frame = node;
+          return node;
+        },
+      },
+      chrome: {runtime: {
+        id: 'test-extension', getURL: path => `https://extension.test${path}`, onMessage: {addListener() {}},
+        async sendMessage(message) {
+          if (message.op === 'toggle-edge') toggles++;
+          return {value: {zones: []}};
+        },
+      }},
+    };
+    await vm.runInNewContext(contentSource, context);
+
+    function press(key, modifiers = {}) {
+      let intercepted = false;
+      listeners.get('keydown')({key, isTrusted: true, composedPath: () => [],
+        preventDefault() { intercepted = true; }, ...modifiers});
+      return intercepted;
+    }
+    const primary = {[modifier]: true};
+    assert.equal(press('/'), false);
+    assert.equal(press('/', {[otherModifier]: true}), false);
+    assert.equal(press('/', {...primary, composedPath: () => [{isContentEditable: true}]}), false);
+    assert.equal(press('/', {...primary, isComposing: true}), false);
+    assert.equal(press('k', primary), false);
+    assert.equal(press('/', {...primary, repeat: true}), true);
+    assert.equal(frame, undefined);
+
+    assert.equal(press("'", primary), true);
+    assert.equal(press("'", {...primary, repeat: true}), true);
+    assert.equal(press("'", primary), true);
+    assert.equal(toggles, 2);
+    assert.equal(frame, undefined);
+
+    assert.equal(press('/', primary), true);
+    assert.equal(frame.removed, undefined);
+    assert.equal(press('/', primary), true);
+    assert.equal(frame.removed, true);
+  });
+}
 
 test('ignores context invalidation while loading initial preferences', async () => {
   const errors = [];
@@ -161,6 +224,6 @@ test('ignores context invalidation while loading initial preferences', async () 
     }},
     console: {error: (...args) => errors.push(args)},
   };
-  await vm.runInNewContext(readFileSync('src/content.js', 'utf8'), context);
+  await vm.runInNewContext(contentSource, context);
   assert.deepEqual(errors, []);
 });

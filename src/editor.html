@@ -18,7 +18,6 @@
     </button>
   </div>
 </header>
-<p id="fallback" hidden>Opened in a regular window because this page cannot host the panel in incognito.</p>
 <textarea id="text" aria-label="Markdown note" placeholder="Write a note…" spellcheck="true"></textarea>
 <article id="render" aria-label="Markdown preview" hidden></article>
 </div>
@@ -27,7 +26,7 @@
   <h2 id="menuTitle" class="dialog-heading">Menu</h2>
   <div class="dialog-body menu-actions">
     <button id="history" type="button">History</button>
-    <button id="fileConflicts" type="button">iCloud conflicts</button>
+    <button id="fileConflicts" type="button" hidden>iCloud conflicts</button>
     <button id="options" type="button">Options</button>
   </div>
   <form class="dialog-actions" method="dialog"><button>Close</button></form>
@@ -111,4 +110,4 @@
   </div>
 </dialog>
 
-<script src="vendor/codemirror.js"></script><script src="workspace-files.js"></script><script src="note-input.js"></script><script src="markdown.js"></script><script src="vendor/jsdiff.js"></script><script src="line-diff.js"></script><script src="history-diff.js"></script><script src="editor.js"></script></body></html>
+<script src="vendor/codemirror.js"></script><script src="workspace-files.js"></script><script src="note-input.js"></script><script src="markdown.js"></script><script src="vendor/jsdiff.js"></script><script src="line-diff.js"></script><script src="history-diff.js"></script><script src="shortcuts.js"></script><script src="editor.js"></script></body></html>

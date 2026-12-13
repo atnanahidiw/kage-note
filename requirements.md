@@ -13,7 +13,8 @@ An auto-hiding Markdown notepad for Chrome: move to a chosen page edge or press 
 | Auto-hiding note-taking extension | A compact panel starts hidden and appears on demand. |
 | Usual sidebar size | A narrow panel two-thirds of the viewport height, with adjustable width. |
 | Eight selectable trigger positions | Choose among four corners and four edge midpoints. |
-| `K N` or a custom shortcut | Toggle the panel with the default `K+N` chord or a shortcut configured in Options. |
+| `Cmd+/` (`Ctrl+/` outside macOS) | Show or hide the panel, including while the panel editor is focused. |
+| `Cmd+'` (`Ctrl+'` outside macOS) | Toggle edge detection. Options shows the current state under **Pointer triggers**. |
 | Disable corner triggering | Keyboard-only mode removes all pointer trigger zones. |
 | Shared content in every window | One collection of spaces per Chrome profile, shared with incognito when enabled. |
 | Default or custom persistence location | Save notes and revision diffs as ordinary files in a user-selected folder. |
@@ -22,14 +23,14 @@ An auto-hiding Markdown notepad for Chrome: move to a chosen page edge or press 
 | Up to five spaces/files | Switch spaces using small `<` and `>` buttons at the top right. |
 | Beautiful Markdown preview | Switch from editing to a readable, styled Markdown view through the panel menu. |
 
-**Interpretations added here:** “eight corners” means the eight positions below; `K N` means holding `K` and `N` together, in either order; “all windows” means windows in one Chrome profile. The timings, sizes, storage design, and recovery rules below are proposed defaults, not additional instructions from `draft.txt`.
+“Eight corners” means the eight positions below. “All windows” means windows in one Chrome profile.
 
 ## Using the panel
 
-1. Hover over the selected trigger zone or press `K+N` while the webpage has focus.
+1. Hover over the selected trigger zone or press `Cmd+/` (`Ctrl+/` outside macOS) while the webpage has focus.
 2. Write in the current space. Changes save automatically, with a visible save status.
 3. Use the top-right `<` and `>` buttons to move between spaces.
-4. Use the preview icon to toggle Markdown. Open the menu icon for **History**, **iCloud conflicts**, or **Options**.
+4. Use the preview icon to toggle Markdown. Open the menu icon for **History** or **Options**. **iCloud conflicts** appears when the current workspace has numbered copies.
 5. Move away from a panel opened by hovering, or press `Esc` to hide it. Hiding never clears the note.
 
 ### Trigger positions
@@ -60,7 +61,8 @@ Options should allow one or more positions, or none for keyboard-only mode. Sele
 | Trigger geometry | 18 px deep, 128 px along the edge | Adjustable depth and length; overlapping zones are combined. |
 | Hover delay | 200 ms | Adjustable to reduce accidental opening. |
 | Auto-hide delay | 600 ms | Adjustable; applies when the pointer leaves the panel and the note has no focus. |
-| Page shortcut | `K+N` chord | Record another chord in Options; reject unsupported combinations. |
+| Panel shortcut | `Cmd+/` (`Ctrl+/` outside macOS) | Shows or hides the panel. |
+| Edge detection | Enabled | Toggle with `Cmd+'` (`Ctrl+'` outside macOS) or under **Pointer triggers** in Options. |
 | Browser command | `Alt+Shift+N` (`Option+Shift+N` on macOS) | Configure through `chrome://extensions/shortcuts`. |
 | Autosave delay | 500 ms after the last edit | Flush on space changes and deliberate hiding. |
 | Spaces | Shodaime, Nidaime, Sandaime, Yondaime, Godaime | Five workspaces are always available. Click the title to rename the active workspace. |
@@ -69,9 +71,9 @@ Options should allow one or more positions, or none for keyboard-only mode. Sele
 | Theme | Follow the system | Light or dark. |
 | Persistence | User-selected folder | Choose or change the folder in Options. |
 
-The panel stays open while it contains keyboard focus, the pointer, a menu, or a history dialog. It auto-hides when the pointer leaves and the panel no longer has focus. The page chord toggles the panel. Do not collapse it during typing, text selection, or IME composition. `Esc` closes an open menu/dialog first, then hides the panel and returns focus to the page.
+The panel stays open while it contains keyboard focus, the pointer, a menu, or a history dialog. It auto-hides when the pointer leaves and the panel no longer has focus. The panel shortcut shows or hides the panel. Do not collapse it during typing, text selection, or IME composition. `Esc` closes an open menu/dialog first, then hides the panel and returns focus to the page.
 
-The page shortcut must ignore auto-repeat, IME composition, and input in text fields, textareas, editable elements, and embedded editors. Clear held-key state when the page loses focus. Shortcut recording and the KageNote editor must not trigger the page chord. Browser shortcuts may be reserved or already assigned; show the actual binding instead of assuming the proposed default was registered. Chrome's Commands API requires a modifier, so an unmodified two-letter chord needs a page key listener. See the [Commands API requirements](https://developer.chrome.com/docs/extensions/reference/api/commands#key-combination-requirements).
+The page shortcuts ignore auto-repeat, IME composition, and editable elements on the host page. Both shortcuts work while the KageNote editor has focus. Options shows the actual browser command binding.
 
 Keyboard-only mode removes the hover zones without disabling shortcuts. The toolbar icon remains an alternative way to open notes. Icon buttons need accessible names, visible focus, keyboard operation, and usable contrast; respect reduced-motion preferences.
 
@@ -138,7 +140,7 @@ The proposed implementation uses Manifest V3, a background service worker, a con
 
 Use a fixed panel over the webpage, styled like a sidebar. This is a design inference from the hover requirement: Chrome's native `sidePanel.open()` requires a user gesture, so passive pointer hover cannot be relied on to open it. An overlay also allows KageNote to control left/right placement directly. See the [Side Panel API](https://developer.chrome.com/docs/extensions/reference/api/sidePanel#programmatically-open-the-side-panel-on-user-interaction).
 
-The overlay covers part of the page rather than resizing Chrome's content area. Inject one trigger controller in the top-level document; do not create duplicate panels in every iframe. Hover and the page chord only operate where the content script runs and receives input. A cross-origin embedded page may consume keyboard events; use the browser command or toolbar when that happens.
+The overlay covers part of the page rather than resizing Chrome's content area. Inject one trigger controller in the top-level document; do not create duplicate panels in every iframe. Hover and the page shortcuts only operate where the content script runs and receives input. A cross-origin embedded page may consume keyboard events; use the browser command or toolbar when that happens.
 
 Keep note text and preview inside an extension-origin iframe, with only trigger and visibility controls in the host page. Content-script isolation separates JavaScript environments but shares the host DOM, so a plain page textarea or Shadow DOM alone must not be treated as a privacy boundary. Use validated extension messages for note access, restrict storage access to trusted extension contexts, and expose only the resources needed for the frame. See [Content scripts](https://developer.chrome.com/docs/extensions/develop/concepts/content-scripts).
 
@@ -147,7 +149,7 @@ Keep note text and preview inside an extension-origin iframe, with only trigger 
 | Declaration | Purpose |
 | --- | --- |
 | `storage` | Persist extension settings only; never use it as the source of truth for note text or history. |
-| Content-script matches for `http://*/*` and `https://*/*` | Make page triggers available automatically on permitted websites. Site access is necessary even in keyboard-only mode for the page chord. |
+| Content-script matches for `http://*/*` and `https://*/*` | Make page triggers available automatically on permitted websites. Site access is necessary even in keyboard-only mode for the page shortcuts. |
 | Optional `file:///*` content-script access | Run on local file pages only when declared and separately enabled by the user. |
 | `commands` manifest entry | Register a browser shortcut; this is a manifest key, not a permission. |
 | `incognito: "spanning"` | Use the proposed shared writer when incognito access is enabled; also a manifest key. |
@@ -169,9 +171,9 @@ The boxes track manual desktop Chrome verification. Automated checks exercise st
 
 - [ ] New tabs and browser restarts begin with the panel hidden and saved notes intact.
 - [ ] All eight positions open the panel on both panel sides; delays and width settings apply correctly.
-- [ ] Keyboard-only mode removes all hover zones; `K+N`, custom chords, toolbar opening, and browser commands work in their supported contexts.
+- [ ] Keyboard-only mode removes all hover zones. The panel shortcut, toolbar, and browser command can still open notes. Edge detection can be enabled from Options or its shortcut.
 - [ ] Typing in webpage editors, IME composition, repeated keys, and losing focus do not cause accidental activation.
-- [ ] Auto-hide respects focus, selection, menus, and dialogs. The page chord toggles the panel.
+- [ ] Auto-hide respects focus, selection, menus, and dialogs. The panel shortcut shows or hides the panel.
 - [ ] The panel, menu, space controls, and history work with the keyboard, visible focus, and light/dark themes.
 - [ ] Five workspaces are available automatically and can be renamed and switched without mixing their text or history.
 - [ ] Edits propagate between regular and permitted incognito windows; simultaneous same-space edits preserve both versions.

@@ -1,7 +1,5 @@
 (async () => {
   const invalidated = error => error?.message?.includes('Extension context invalidated');
-  // Autofill and password managers send key events without a key value; treat them as no key.
-  const keyName = event => typeof event.key === 'string' ? event.key.toLowerCase() : '';
   let extensionId, origin, settings;
   try {
     extensionId = chrome.runtime?.id;
@@ -21,8 +19,7 @@
   const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
   let frame, panelBackdrop, frameReady = false, visible = false, modalOpen = false;
   let focusOnOpen = false, overFrame = false, previousFocus;
-  let hoverTimer, hideTimer, chordToggled = false;
-  const held = new Set();
+  let hoverTimer, hideTimer;
   const host = document.createElement('div');
   host.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647';
   const shadow = host.attachShadow({mode: 'closed'});
@@ -39,7 +36,6 @@
     }
     listeners.abort();
     hideFrame();
-    held.clear();
     host.remove();
     return null;
   }
@@ -95,6 +91,7 @@
       shadow.append(panelBackdrop);
       frame = document.createElement('iframe');
       frame.title = 'KageNote';
+      frame.allow = 'clipboard-write';
       Object.assign(frame.style, {
         position: 'absolute', inset: '0', width: '100%', height: '100%', zIndex: '1',
         border: '0', pointerEvents: 'auto',
@@ -168,7 +165,6 @@
     if (listeners.signal.aborted || sender.id !== extensionId || sender.tab) return;
     if (message?.type === 'settings-changed') {
       settings = message.settings;
-      held.clear();
       updateLayout();
       buildZones();
       return;
@@ -176,48 +172,29 @@
     if (message?.type !== 'toggle') return;
     if (visible ? requestHide() : show(true)) reply(true);
   });
-  window.addEventListener('blur', () => held.clear(), listenerOptions);
   window.addEventListener('focusin', event => {
-    held.clear();
     if (event.target !== host) scheduleHide();
   }, listenerOptions);
   window.addEventListener('pointerdown', event => {
     if (visible && event.target !== host && editorURL()) scheduleHide();
   }, captureOptions);
-  window.addEventListener('compositionstart', () => held.clear(), captureOptions);
   window.addEventListener('keydown', event => {
-    if (!event.isTrusted || event.isComposing || event.repeat) return;
-    if (event.key === 'Escape' && visible) { requestHide(); return; }
-    if (event.ctrlKey || event.metaKey || event.altKey ||
-        event.composedPath().some(el => el.isContentEditable || el.matches?.('input,textarea,select,[role=textbox],[role=combobox]'))) {
-      held.clear();
+    if (event.isTrusted && !event.isComposing && !event.repeat && event.key === 'Escape' && visible) {
+      requestHide();
       return;
     }
-    const key = keyName(event);
-    const watched = [settings.chord, settings.edgeDisableChord, settings.edgeEnableChord];
-    if (!key || !watched.some(chord => chord?.includes(key))) return;
-    held.add(key);
-    const complete = chord => Array.isArray(chord) && chord.includes(key) && chord.every(letter => held.has(letter));
-    const edgeEnabled = complete(settings.edgeEnableChord) ? true : complete(settings.edgeDisableChord) ? false : null;
-    if (edgeEnabled !== null) {
-      // Edge shortcut: undo any panel toggle the page chord just made if the two chords overlap.
-      if (chordToggled) visible ? requestHide() : show();
-      chordToggled = false;
-      clearTimeout(hoverTimer);
-      held.clear();
-      event.preventDefault();
-      chrome.runtime.sendMessage({target: 'worker', op: 'set-edge', enabled: edgeEnabled}).catch(() => {});
-      return;
+    const key = noteShortcutKey(event);
+    if (!key || event.composedPath().some(el => el.isContentEditable ||
+        el.matches?.('input,textarea,select,[role=textbox],[role=combobox]')) || !editorURL()) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    clearTimeout(hoverTimer);
+    if (key === '/') {
+      if (visible) requestHide();
+      else show();
+    } else {
+      chrome.runtime.sendMessage({target: 'worker', op: 'toggle-edge'}).catch(() => {});
     }
-    if (complete(settings.chord)) {
-      clearTimeout(hoverTimer);
-      chordToggled = visible ? requestHide() : show();
-      if (chordToggled) event.preventDefault();
-    }
-  }, captureOptions);
-  window.addEventListener('keyup', event => {
-    held.delete(keyName(event));
-    chordToggled = false;
   }, captureOptions);
   function hideFrame() {
     const restoreFocus = document.activeElement === host;

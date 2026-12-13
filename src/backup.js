@@ -22,7 +22,7 @@ function validateBackup(data){
       revision = h.revision;
     }
   }
-  const v=data.settings;if(!v||!['left','right'].includes(v.side)||!Number.isFinite(v.width)||v.width<280||v.width>600||!Number.isFinite(v.hover)||v.hover<0||v.hover>5000||!Number.isFinite(v.hide)||v.hide<0||v.hide>5000||!Array.isArray(v.chord)||v.chord.length!==2||v.chord.some(x=>typeof x!=='string'||!/^[a-z]$/.test(x))||v.chord[0]===v.chord[1]||!Array.isArray(v.zones)||v.zones.some(x=>!['top-left','top-center','top-right','middle-left','middle-right','bottom-left','bottom-center','bottom-right'].includes(x)))throw Error('Invalid settings.');
+  const v=data.settings;if(!v||!['left','right'].includes(v.side)||!Number.isFinite(v.width)||v.width<280||v.width>600||!Number.isFinite(v.hover)||v.hover<0||v.hover>5000||!Number.isFinite(v.hide)||v.hide<0||v.hide>5000||!Array.isArray(v.zones)||v.zones.some(x=>!['top-left','top-center','top-right','middle-left','middle-right','bottom-left','bottom-center','bottom-right'].includes(x)))throw Error('Invalid settings.');
   for (const [key, max, step] of [['historyHours', 999, 1], ['historyMinutes', 55, 5]]) {
     if (v[key] !== undefined && (!Number.isInteger(v[key]) || v[key] < 0 || v[key] > max || v[key] % step !== 0)) {
       throw Error('Invalid history interval.');
@@ -31,6 +31,6 @@ function validateBackup(data){
   if(v.verticalPosition!==undefined&&!['top','bottom'].includes(v.verticalPosition))throw Error('Invalid vertical position.');
   if(v.startupWorkspace!==undefined&&!['last','0','1','2','3','4'].includes(v.startupWorkspace))throw Error('Invalid startup workspace.');
   if(v.startupView!==undefined&&!['editor','preview'].includes(v.startupView))throw Error('Invalid startup view.');
-  for(const key of ['edgeDisableChord','edgeEnableChord'])if(v[key]!==undefined&&(!Array.isArray(v[key])||v[key].length<2||v[key].length>4||v[key].some(x=>typeof x!=='string'||!/^[a-z]$/.test(x))||new Set(v[key]).size!==v[key].length))throw Error('Invalid edge shortcut.');
+  if (v.edgeEnabled !== undefined && typeof v.edgeEnabled !== 'boolean') throw Error('Invalid edge detection setting.');
   if(v.theme!==undefined&&!['light','dark','system'].includes(v.theme))throw Error('Invalid theme.');for(const [key,min,max] of [['depth',2,32],['length',16,200],['retention',1,1000]])if(v[key]!==undefined&&(!Number.isInteger(v[key])||v[key]<min||v[key]>max))throw Error('Invalid '+key+'.');return data;
 }
