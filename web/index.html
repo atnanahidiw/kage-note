@@ -19,9 +19,9 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html, body { height: 100%; }
+html { scroll-behavior: smooth; scroll-padding-top: 24px; }
 body {
-  margin: 0; overflow: hidden; color: var(--washi); background: var(--sumi);
+  margin: 0; color: var(--washi); background: var(--sumi);
   font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased;
 }
 /* Ink bleeding into wet paper, plus a faint lantern that follows the pointer. */
@@ -41,17 +41,17 @@ a { color: inherit; }
 :focus-visible { outline: 2px solid var(--seal); outline-offset: 4px; border-radius: 3px; }
 
 .page {
-  position: relative; z-index: 1; height: 100vh; height: 100dvh;
+  position: relative; z-index: 1; overflow-x: clip; min-height: 100vh; min-height: 100dvh;
   display: grid; grid-template-rows: auto 1fr auto;
   padding: max(20px, env(safe-area-inset-top)) max(16px, 6vw) max(16px, env(safe-area-inset-bottom));
 }
 
 /* The great shadow: 影 (kage), barely there. */
 .kanji {
-  position: fixed; z-index: 0; right: -4vw; top: 50%; transform: translateY(-52%);
+  position: absolute; right: -4vw; top: 50%; transform: translateY(-52%);
   margin: 0; font: 400 min(92vh, 62vw)/1 var(--mincho); color: transparent;
   background: linear-gradient(180deg, #ede4cf12, #ede4cf03 70%); -webkit-background-clip: text; background-clip: text;
-  pointer-events: none; user-select: none;
+  pointer-events: none; user-select: none; z-index: -1;
 }
 
 header, footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
@@ -147,10 +147,71 @@ figcaption { display: flex; align-items: center; justify-content: space-between;
 .dots button { width: 18px; height: 3px; padding: 0; border: 0; border-radius: 2px; background: #ede4cf26; cursor: pointer; transition: background .3s, width .3s; }
 .dots button[aria-pressed="true"] { width: 30px; background: var(--seal); }
 
-footer { font-size: 12px; color: var(--faint); }
-footer nav { display: flex; gap: 20px; }
-footer a { text-decoration: none; }
-footer a:hover { color: var(--washi); }
+.cue { display: flex; justify-content: center; font-size: 12px; letter-spacing: .2em; color: var(--faint); text-decoration: none; text-transform: uppercase; }
+.cue:hover { color: var(--washi); }
+.cue i { font-style: normal; color: var(--seal); margin-left: 8px; }
+
+/* Sections below the fold. */
+.band { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: clamp(64px, 11vh, 120px) max(16px, 6vw); }
+.band + .band { border-top: 1px solid var(--line); }
+.band h2 { margin: 0; max-width: 18em; font: 400 clamp(28px, 4vw, 48px)/1.1 var(--serif); letter-spacing: -.02em; text-wrap: balance; }
+.band h2 em { font-style: italic; color: var(--muted); }
+.band .sub { margin: 14px 0 0; max-width: 36em; color: var(--muted); text-wrap: pretty; }
+.band .eyebrow { margin-bottom: 18px; }
+
+/* Where it serves: browsers and synced drives. */
+.realm { padding-block: clamp(40px, 7vh, 72px); text-align: center; }
+.realm .eyebrow { justify-content: center; }
+.realm .eyebrow::before { content: ""; width: 48px; height: 1px; background: var(--line); }
+.realm ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 34px; font: 400 clamp(17px, 2vw, 22px)/1.4 var(--serif); color: var(--muted); }
+.realm ul + ul { margin-top: 14px; font: 13px/1.6 system-ui, sans-serif; color: var(--faint); gap: 6px 22px; }
+.realm li { display: inline-flex; align-items: center; gap: 8px; }
+.realm svg { width: 15px; height: 15px; fill: currentColor; opacity: .8; }
+
+/* Numbered orders. */
+.orders { list-style: none; margin: clamp(32px, 6vh, 56px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+.orders li { position: relative; padding: 28px 28px 32px; background: var(--sumi); transition: background .3s; }
+.orders li:hover { background: var(--sumi-2); }
+.orders .n { display: block; font: italic 400 15px/1 var(--serif); color: var(--seal); letter-spacing: .04em; }
+.orders h3 { margin: 18px 0 10px; font: 400 22px/1.2 var(--serif); }
+.orders p { margin: 0; font-size: 14.5px; color: var(--muted); }
+.orders kbd { white-space: nowrap; font: 600 12px/1 system-ui, sans-serif; padding: 2px 6px; border: 1px solid #ede4cf33; border-bottom-width: 2px; border-radius: 3px; color: var(--washi); }
+
+/* Showcase: screenshot and words, alternating sides. */
+.tales { display: grid; gap: clamp(56px, 10vh, 104px); margin-top: clamp(40px, 7vh, 72px); }
+.tale { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); align-items: center; gap: clamp(24px, 5vw, 72px); }
+.tale:nth-child(even) .pane { order: 2; }
+.tale .pane { margin: 0; border-radius: 8px; overflow: hidden; border: 1px solid #ede4cf24; background: #1c1b19; box-shadow: 0 40px 80px -36px #000, inset 0 1px 0 #ffffff10; }
+.tale .pane img { display: block; width: 100%; height: auto; }
+.tale h3 { margin: 0 0 12px; font: 400 clamp(22px, 2.6vw, 30px)/1.15 var(--serif); }
+.tale p { margin: 0; color: var(--muted); text-wrap: pretty; }
+.tale .ji { display: block; margin-bottom: 14px; font: 500 22px/1 var(--mincho); color: var(--seal); }
+
+/* Demo recording, in the same browser chrome as the hero screenshot. */
+.demo { margin: clamp(40px, 7vh, 72px) 0 0; border-radius: 10px; overflow: hidden; background: #1c1b19; border: 1px solid #ede4cf24; box-shadow: 0 50px 90px -30px #000, inset 0 1px 0 #ffffff10; }
+.demo video { display: block; width: 100%; height: auto; aspect-ratio: 1280 / 800; }
+
+/* Haiku interlude. */
+.haiku { text-align: center; }
+.haiku blockquote { margin: 0; font: italic 400 clamp(22px, 3vw, 34px)/1.5 var(--serif); color: var(--washi); }
+.haiku blockquote span { display: block; }
+.haiku cite { display: block; margin-top: 18px; font: 12px/1 system-ui, sans-serif; font-style: normal; letter-spacing: .24em; text-transform: uppercase; color: var(--faint); }
+
+/* Closing summons. */
+.summon { text-align: center; }
+.summon h2 { margin-inline: auto; }
+.summon .sub { margin-inline: auto; }
+.summon .stores ul { justify-content: center; }
+.summon .stores { margin-top: 32px; }
+
+.site-foot { position: relative; z-index: 1; border-top: 1px solid var(--line); padding: 48px max(16px, 6vw) max(28px, env(safe-area-inset-bottom)); font-size: 13px; color: var(--faint); }
+.site-foot .cols { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: 1.4fr repeat(3, 1fr); gap: 32px; }
+.site-foot h4 { margin: 0 0 12px; font-size: 11px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+.site-foot ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.site-foot a { text-decoration: none; }
+.site-foot a:hover { color: var(--washi); }
+.site-foot .brand { margin-bottom: 12px; color: var(--washi); }
+.site-foot .base { max-width: 1200px; margin: 40px auto 0; padding-top: 20px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 12px; }
 
 
 @media (prefers-reduced-motion: no-preference) {
@@ -160,12 +221,11 @@ footer a:hover { color: var(--washi); }
   @keyframes seep { from { opacity: 0; } to { opacity: 1; } }
 }
 
-/* Short desktop windows: trim so it still fits one screen. */
-@media (min-width: 861px) and (max-height: 620px) { .trust, .sync, figcaption { display: none; } }
+/* Short desktop windows: trim so the hero still fits one screen. */
+@media (min-width: 861px) and (max-height: 620px) { .page .trust, .page .sync, figcaption { display: none; } }
 
 /* Phones and narrow tablets: one column that scrolls, the screenshot first, then the text. */
 @media (max-width: 860px) {
-  body { overflow: auto; }
   .page { height: auto; min-height: 100dvh; row-gap: 28px; }
   main { grid-template-columns: 1fr; align-content: start; gap: 32px; }
   aside { grid-row: 1; } /* screenshot first */
@@ -178,22 +238,28 @@ footer a:hover { color: var(--washi); }
   figcaption { font-size: 13px; margin-top: 10px; }
   .float-logo { right: 10px; bottom: 34px; font-size: 12px; }
   .kanji { right: -18vw; font-size: min(80vh, 120vw); }
-  footer { flex-wrap: wrap; padding-top: 18px; border-top: 1px solid var(--line); }
-  footer .features { display: none; }
+    .cue { display: none; }
+  .tale { grid-template-columns: 1fr; }
+  .tale:nth-child(even) .pane { order: 0; }
+  .site-foot .cols { grid-template-columns: 1fr 1fr; }
+  .site-foot .cols > div:first-child { grid-column: 1 / -1; }
 }
 @media (max-width: 860px) and (prefers-reduced-motion: no-preference) { .shot:hover .frame { transform: rotateY(-6deg) rotateX(3deg); } }
-@media (prefers-reduced-motion: reduce) { .frame { transition: none; } .screens img { transition: none; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .frame { transition: none; } .screens img { transition: none; } }
 </style>
 </head><body>
-<p class="kanji" aria-hidden="true">影</p>
-
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="kn">
   <polyline fill="none" stroke="#C0C0C0" stroke-width="4" stroke-linejoin="round" points="15,100 0,100 0,0 30,0 30,30 60,0 100,0 55,45 85,75"/>
   <polygon fill="#111111" points="0,0 30,0 30,30 60,0 100,0 55,45 100,90 100,100 70,100 30,60 15,60 15,100 0,100"/>
   <polygon fill="#D7263D" points="15,60 50,60 85,95 85,60 100,60 100,100 70,100 30,60 30,100 15,100"/>
-</g></defs></svg>
+</g>
+  <symbol id="i-chrome" viewBox="0 0 24 24"><path d="M0 1.637v19.09c0 .9.736 1.636 1.636 1.636h.131a10.4 10.4 0 0 1-.13-1.636 10.3 10.3 0 0 1 1.667-5.64l4.202 7.276h1.128A3.77 3.77 0 0 1 12 16.958a3.77 3.77 0 0 1 3.366 5.406h1.048a4.7 4.7 0 0 0-1.587-5.406h6.83a10.34 10.34 0 0 1 .577 5.406h.13c.9 0 1.636-.737 1.636-1.637V1.637Zm9.273 2.181h5.454a1.09 1.09 0 1 1 0 2.182H9.273a1.09 1.09 0 1 1 0-2.182M12 10.364a10.36 10.36 0 0 1 9.233 5.652H12a4.71 4.71 0 0 0-4.677 4.149L3.91 14.25A10.34 10.34 0 0 1 12 10.364"/></symbol>
+  <symbol id="i-edge" viewBox="0 0 16 16"><path d="M9.482 9.341c-.069.062-.17.153-.17.309 0 .162.107.325.3.456.877.613 2.521.54 2.592.538h.002c.667 0 1.32-.18 1.894-.519A3.84 3.84 0 0 0 16 6.819c.018-1.316-.44-2.218-.666-2.664l-.04-.08C13.963 1.487 11.106 0 8 0A8 8 0 0 0 .473 5.29C1.488 4.048 3.183 3.262 5 3.262c2.83 0 5.01 1.885 5.01 4.797h-.004v.002c0 .338-.168.832-.487 1.244l.006-.006z"/><path d="M.01 7.753a8.14 8.14 0 0 0 .753 3.641 8 8 0 0 0 6.495 4.564 5 5 0 0 1-.785-.377h-.01l-.12-.075a5.5 5.5 0 0 1-1.56-1.463A5.543 5.543 0 0 1 6.81 5.8l.01-.004.025-.012c.208-.098.62-.292 1.167-.285q.194.001.384.033a4 4 0 0 0-.993-.698l-.01-.005C6.348 4.282 5.199 4.263 5 4.263c-2.44 0-4.824 1.634-4.99 3.49m10.263 7.912q.133-.04.265-.084-.153.047-.307.086z"/><path d="M10.228 15.667a5 5 0 0 0 .303-.086l.082-.025a8.02 8.02 0 0 0 4.162-3.3.25.25 0 0 0-.331-.35q-.322.168-.663.294a6.4 6.4 0 0 1-2.243.4c-2.957 0-5.532-2.031-5.532-4.644q.003-.203.046-.399a4.54 4.54 0 0 0-.46 5.898l.003.005c.315.441.707.821 1.158 1.121h.003l.144.09c.877.55 1.721 1.078 3.328.996"/></symbol>
+  <symbol id="i-opera" viewBox="0 0 24 24"><path d="M8.051 5.238c-1.328 1.566-2.186 3.883-2.246 6.48v.564c.061 2.598.918 4.912 2.246 6.479 1.721 2.236 4.279 3.654 7.139 3.654 1.756 0 3.4-.537 4.807-1.471C17.879 22.846 15.074 24 12 24c-.192 0-.383-.004-.57-.014C5.064 23.689 0 18.436 0 12 0 5.371 5.373 0 12 0h.045c3.055.012 5.84 1.166 7.953 3.055-1.408-.93-3.051-1.471-4.81-1.471-2.858 0-5.417 1.42-7.14 3.654h.003zM24 12c0 3.556-1.545 6.748-4.002 8.945-3.078 1.5-5.946.451-6.896-.205 3.023-.664 5.307-4.32 5.307-8.74 0-4.422-2.283-8.075-5.307-8.74.949-.654 3.818-1.703 6.896-.205C22.455 5.25 24 8.445 24 12z"/></symbol>
+</defs></svg>
 
 <div class="page">
+  <p class="kanji" aria-hidden="true">影</p>
   <header class="rise">
     <a class="brand" href="/" aria-label="KageNote home"><svg viewBox="-3 -3 106 106" aria-hidden="true"><use href="#kn"/></svg>KageNote</a>
   </header>
@@ -211,9 +277,9 @@ footer a:hover { color: var(--washi); }
       <div class="stores rise" style="--d:4">
         <p>Get the extension for your browser</p>
         <ul>
-          <li><span title="Chrome Web Store: coming soon" aria-label="Chrome Web Store, coming soon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M0 1.637v19.09c0 .9.736 1.636 1.636 1.636h.131a10.4 10.4 0 0 1-.13-1.636 10.3 10.3 0 0 1 1.667-5.64l4.202 7.276h1.128A3.77 3.77 0 0 1 12 16.958a3.77 3.77 0 0 1 3.366 5.406h1.048a4.7 4.7 0 0 0-1.587-5.406h6.83a10.34 10.34 0 0 1 .577 5.406h.13c.9 0 1.636-.737 1.636-1.637V1.637Zm9.273 2.181h5.454a1.09 1.09 0 1 1 0 2.182H9.273a1.09 1.09 0 1 1 0-2.182M12 10.364a10.36 10.36 0 0 1 9.233 5.652H12a4.71 4.71 0 0 0-4.677 4.149L3.91 14.25A10.34 10.34 0 0 1 12 10.364"/></svg><small>Soon</small></span></li>
-          <li><a href="https://microsoftedge.microsoft.com/addons/detail/kagenote/cpdidekibdkhafkgnbeikfpibolfjikn" target="_blank" rel="noopener" class="live" title="Microsoft Edge Add-ons: available" aria-label="Get KageNote from Microsoft Edge Add-ons"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.482 9.341c-.069.062-.17.153-.17.309 0 .162.107.325.3.456.877.613 2.521.54 2.592.538h.002c.667 0 1.32-.18 1.894-.519A3.84 3.84 0 0 0 16 6.819c.018-1.316-.44-2.218-.666-2.664l-.04-.08C13.963 1.487 11.106 0 8 0A8 8 0 0 0 .473 5.29C1.488 4.048 3.183 3.262 5 3.262c2.83 0 5.01 1.885 5.01 4.797h-.004v.002c0 .338-.168.832-.487 1.244l.006-.006z"/><path d="M.01 7.753a8.14 8.14 0 0 0 .753 3.641 8 8 0 0 0 6.495 4.564 5 5 0 0 1-.785-.377h-.01l-.12-.075a5.5 5.5 0 0 1-1.56-1.463A5.543 5.543 0 0 1 6.81 5.8l.01-.004.025-.012c.208-.098.62-.292 1.167-.285q.194.001.384.033a4 4 0 0 0-.993-.698l-.01-.005C6.348 4.282 5.199 4.263 5 4.263c-2.44 0-4.824 1.634-4.99 3.49m10.263 7.912q.133-.04.265-.084-.153.047-.307.086z"/><path d="M10.228 15.667a5 5 0 0 0 .303-.086l.082-.025a8.02 8.02 0 0 0 4.162-3.3.25.25 0 0 0-.331-.35q-.322.168-.663.294a6.4 6.4 0 0 1-2.243.4c-2.957 0-5.532-2.031-5.532-4.644q.003-.203.046-.399a4.54 4.54 0 0 0-.46 5.898l.003.005c.315.441.707.821 1.158 1.121h.003l.144.09c.877.55 1.721 1.078 3.328.996"/></svg><small>Available</small></a></li>
-          <li><a href="https://addons.opera.com/extensions/details/kagenote/" target="_blank" rel="noopener" class="live" title="Opera add-ons: available" aria-label="Get KageNote from Opera add-ons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.051 5.238c-1.328 1.566-2.186 3.883-2.246 6.48v.564c.061 2.598.918 4.912 2.246 6.479 1.721 2.236 4.279 3.654 7.139 3.654 1.756 0 3.4-.537 4.807-1.471C17.879 22.846 15.074 24 12 24c-.192 0-.383-.004-.57-.014C5.064 23.689 0 18.436 0 12 0 5.371 5.373 0 12 0h.045c3.055.012 5.84 1.166 7.953 3.055-1.408-.93-3.051-1.471-4.81-1.471-2.858 0-5.417 1.42-7.14 3.654h.003zM24 12c0 3.556-1.545 6.748-4.002 8.945-3.078 1.5-5.946.451-6.896-.205 3.023-.664 5.307-4.32 5.307-8.74 0-4.422-2.283-8.075-5.307-8.74.949-.654 3.818-1.703 6.896-.205C22.455 5.25 24 8.445 24 12z"/></svg><small>Available</small></a></li>
+          <li><span title="Chrome Web Store: coming soon" aria-label="Chrome Web Store, coming soon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chrome"/></svg><small>Soon</small></span></li>
+          <li><a href="https://microsoftedge.microsoft.com/addons/detail/kagenote/cpdidekibdkhafkgnbeikfpibolfjikn" target="_blank" rel="noopener" class="live" title="Microsoft Edge Add-ons: available" aria-label="Get KageNote from Microsoft Edge Add-ons"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-edge"/></svg><small>Available</small></a></li>
+          <li><a href="https://addons.opera.com/extensions/details/kagenote/" target="_blank" rel="noopener" class="live" title="Opera add-ons: available" aria-label="Get KageNote from Opera add-ons"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-opera"/></svg><small>Available</small></a></li>
         </ul>
         <p class="dl">On Chrome, Brave or another Chromium browser? <a href="https://github.com/atnanahidiw/kage-note/raw/main/build/kage-note.zip" rel="noopener">Download the ZIP</a>, unzip it, then use <b>Load unpacked</b> on the extensions page. <a href="https://github.com/atnanahidiw/kage-note#install-and-use" target="_blank" rel="noopener">Steps</a></p>
       </div>
@@ -247,11 +313,112 @@ footer a:hover { color: var(--washi); }
     </aside>
   </main>
 
-  <footer class="rise" style="--d:7">
-    <span class="features">Five workspaces · Markdown preview · Version history</span>
-    <nav aria-label="Footer"><a href="/privacy_policy/">Privacy policy</a></nav>
-  </footer>
+  <a class="cue rise" style="--d:7" href="#realm">Five workspaces · Markdown preview · Version history<i aria-hidden="true">↓</i></a>
 </div>
+
+<!-- Where it serves. -->
+<section class="band realm" id="realm" aria-labelledby="realm-title">
+  <p class="eyebrow" id="realm-title"><span class="ji" lang="ja">仕</span>SERVES EVERY CHROMIUM BROWSER</p>
+  <ul aria-label="Browsers">
+    <li>Chrome</li><li>Edge</li><li>Opera</li><li>Brave</li><li>Vivaldi</li><li>Arc</li>
+  </ul>
+  <ul aria-label="Keep the folder in a synced drive">
+    <li>Your folder follows you through</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.762 4.29a6.51 6.51 0 0 0-5.669 3.332 3.571 3.571 0 0 0-1.558-.36 3.571 3.571 0 0 0-3.516 3A4.918 4.918 0 0 0 0 14.796a4.918 4.918 0 0 0 4.92 4.914 4.93 4.93 0 0 0 .617-.045h14.42c2.305-.272 4.041-2.258 4.043-4.589v-.009a4.594 4.594 0 0 0-3.727-4.508 6.51 6.51 0 0 0-6.511-6.27z"/></svg>iCloud Drive</li>
+    <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.406 3.342A5.53 5.53 0 0 1 8 2c2.69 0 4.923 2 5.166 4.579C14.758 6.804 16 8.137 16 9.773 16 11.569 14.502 13 12.687 13H3.781C1.708 13 0 11.366 0 9.318c0-1.763 1.266-3.223 2.942-3.593.143-.863.698-1.723 1.464-2.383"/></svg>OneDrive</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 1.807L0 5.629l6 3.822 6.001-3.822L6 1.807zM18 1.807l-6 3.822 6 3.822 6-3.822-6-3.822zM0 13.274l6 3.822 6.001-3.822L6 9.452l-6 3.822zM18 9.452l-6 3.822 6 3.822 6-3.822-6-3.822zM6 18.371l6.001 3.822 6-3.822-6-3.822L6 18.371z"/></svg>Dropbox</li>
+  </ul>
+</section>
+
+<!-- Six orders: what the retainer does. Wording from webstore/listing.md. -->
+<section class="band" id="orders" aria-labelledby="orders-title">
+  <p class="eyebrow"><span class="ji" lang="ja">命</span>THE SIX ORDERS</p>
+  <h2 id="orders-title">Six orders thy retainer <em>keeps without fail.</em></h2>
+  <p class="sub">Kage means &ldquo;shadow.&rdquo; KageNote serves quietly at the edge of every page. Summon it and a small Markdown notepad steps into view. Dismiss it and it bows out, leaving your page as it was.</p>
+  <ol class="orders">
+    <li><span class="n">01</span><h3>The summoning</h3><p>Hover at the top center of a page, or at any edge or corner you appoint. Press <kbd>⌘ /</kbd> on Mac or <kbd>Ctrl /</kbd> elsewhere, or click the toolbar button. Where the browser forbids entry, your retainer answers in a window of its own.</p></li>
+    <li><span class="n">02</span><h3>The five scrolls</h3><p>Five workspaces, Shodaime to Godaime, switched with the arrows or the keyboard. Name each as you see fit.</p></li>
+    <li><span class="n">03</span><h3>Markdown, rendered</h3><p>Preview with tables, task lists, nested lists and sections that fold by heading. Write in the editor, read in the preview.</p></li>
+    <li><span class="n">04</span><h3>Plain files, thine own</h3><p>Every word kept as a plain .md file in a folder you choose, saved automatically. Files are named in workspace order, so any text editor can open them.</p></li>
+    <li><span class="n">05</span><h3>A record of every draft</h3><p>Earlier versions are kept, ready to review and restore. Numbered sync-conflict copies are laid side by side, for you to settle.</p></li>
+    <li><span class="n">06</span><h3>As you command</h3><p>Side, position, width, light or dark theme, opening workspace and shortcuts. Settings save themselves and reach every open tab.</p></li>
+  </ol>
+</section>
+
+<!-- Tour: the store screenshots, one promise each. -->
+<section class="band" id="tales" aria-labelledby="tales-title">
+  <p class="eyebrow"><span class="ji" lang="ja">忍</span>A QUIET RETAINER</p>
+  <h2 id="tales-title">Unseen until summoned, <em>faithful once it is.</em></h2>
+  <!-- Recorded by scripts/capture-demo.cjs. Browsers play the first source they support, so the smaller file goes first (MP4 here). -->
+  <figure class="demo">
+    <div class="chrome" aria-hidden="true"><i></i><i></i><i></i><span>any webpage</span></div>
+    <video autoplay loop muted playsinline width="1280" height="800" aria-label="Demo: the shortcut summons the KageNote panel, a task is written, the preview renders it, and the shortcut dismisses the panel">
+      <source src="/demo/demo.mp4" type="video/mp4">
+      <source src="/demo/demo.webm" type="video/webm">
+    </video>
+  </figure>
+  <div class="tales">
+    <article class="tale">
+      <figure class="pane"><img src="/shots/screenshot-preview.png" loading="lazy" alt="KageNote panel open beside a webpage, showing a Markdown preview" width="1280" height="800"></figure>
+      <div><span class="ji" lang="ja">影</span><h3>Beside any page, then gone</h3><p>The panel steps in at the edge you appoint and bows out when you leave it. Thy page stays as it was, thy words already kept.</p></div>
+    </article>
+    <article class="tale">
+      <figure class="pane"><img src="/shots/screenshot-editor.png" loading="lazy" alt="Writing Markdown in the KageNote panel" width="1280" height="800"></figure>
+      <div><span class="ji" lang="ja">筆</span><h3>Sworn to secrecy</h3><p>KageNote makes no network requests of its own, and your writing stays in your folder. No accounts, no analytics, no advertising.</p></div>
+    </article>
+    <article class="tale">
+      <figure class="pane"><img src="/shots/screenshot-dark-preview.png" loading="lazy" alt="KageNote panel in the dark theme" width="1280" height="800"></figure>
+      <div><span class="ji" lang="ja">墨</span><h3>Light or dark, as you command</h3><p>Choose the theme, the side, the width and the workspace it opens to. Even in private windows, your retainer writes to the same folder, so nothing is lost when the window closes.</p></div>
+    </article>
+    <article class="tale">
+      <figure class="pane"><img src="/shots/screenshot-history.png" loading="lazy" alt="KageNote history dialog comparing a revision with the current note" width="1280" height="800"></figure>
+      <div><span class="ji" lang="ja">記</span><h3>Nothing forgotten</h3><p>Every earlier version is kept beside the note. Compare a revision with the current text, then restore it with one click.</p></div>
+    </article>
+  </div>
+</section>
+
+<section class="band haiku" aria-label="Haiku">
+  <blockquote lang="en"><span>Unseen at the edge,</span><span>a brush waits in the shadow.</span><span>Speak, and it will write.</span></blockquote>
+  <cite>影 · KageNote</cite>
+</section>
+
+<!-- Closing summons. -->
+<section class="band summon" id="summon" aria-labelledby="summon-title">
+  <p class="eyebrow" style="justify-content:center"><span class="ji" lang="ja">御</span>FIRST ORDERS</p>
+  <h2 id="summon-title">Summon thy retainer.</h2>
+  <p class="sub">Install KageNote, appoint a notes folder in its options, and it stands ready on every page.</p>
+  <div class="stores">
+    <ul>
+      <li><a href="https://microsoftedge.microsoft.com/addons/detail/kagenote/cpdidekibdkhafkgnbeikfpibolfjikn" target="_blank" rel="noopener" class="live" aria-label="Get KageNote from Microsoft Edge Add-ons"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-edge"/></svg>Edge Add-ons<small>Available</small></a></li>
+      <li><a href="https://addons.opera.com/extensions/details/kagenote/" target="_blank" rel="noopener" class="live" aria-label="Get KageNote from Opera add-ons"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-opera"/></svg>Opera add-ons<small>Available</small></a></li>
+      <li><span aria-label="Chrome Web Store, coming soon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chrome"/></svg>Chrome Web Store<small>Soon</small></span></li>
+    </ul>
+    <p class="dl">On Chrome, Brave or another Chromium browser? <a href="https://github.com/atnanahidiw/kage-note/raw/main/build/kage-note.zip" rel="noopener">Download the ZIP</a> and use <b>Load unpacked</b>.</p>
+  </div>
+</section>
+
+<footer class="site-foot">
+  <div class="cols">
+    <div>
+      <a class="brand" href="/" aria-label="KageNote home"><svg viewBox="-3 -3 106 106" aria-hidden="true"><use href="#kn"/></svg>KageNote</a>
+      <p style="margin:0;max-width:22em">Your loyal retainer in the shadows, always ready to answer your summons whenever you need to jot something down.</p>
+    </div>
+    <div><h4>Extension</h4><ul>
+      <li><a href="https://microsoftedge.microsoft.com/addons/detail/kagenote/cpdidekibdkhafkgnbeikfpibolfjikn" target="_blank" rel="noopener">Edge Add-ons</a></li>
+      <li><a href="https://addons.opera.com/extensions/details/kagenote/" target="_blank" rel="noopener">Opera add-ons</a></li>
+      <li><a href="https://github.com/atnanahidiw/kage-note/raw/main/build/kage-note.zip" rel="noopener">Download ZIP</a></li>
+    </ul></div>
+    <div><h4>Site</h4><ul>
+      <li><a href="#orders">Features</a></li>
+      <li><a href="/preview/">Notes viewer</a></li>
+    </ul></div>
+    <div><h4>Source</h4><ul>
+      <li><a href="https://github.com/atnanahidiw/kage-note" target="_blank" rel="noopener">GitHub</a></li>
+      <li><a href="https://github.com/atnanahidiw/kage-note#install-and-use" target="_blank" rel="noopener">Install steps</a></li>
+    </ul></div>
+  </div>
+  <div class="base"><span>© 2026 KageNote</span><a href="/privacy_policy/">Privacy policy</a></div>
+</footer>
 
 
 <script>

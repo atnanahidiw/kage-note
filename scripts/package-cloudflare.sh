@@ -16,7 +16,7 @@ DIST="$HERE/dist"
 rm -rf "$DIST" "$HERE/kagenote-site.zip"
 mkdir -p "$DIST"
 cp "$HERE/index.html" "$HERE/privacy-policy.md" "$DIST/"
-cp -R "$HERE/preview" "$HERE/privacy_policy" "$HERE/src" "$HERE/shots" "$DIST/"
+cp -R "$HERE/preview" "$HERE/privacy_policy" "$HERE/src" "$HERE/shots" "$HERE/demo" "$DIST/"
 
 # Cloudflare Pages response headers.
 cat > "$DIST/_headers" <<'EOF'
@@ -33,6 +33,9 @@ cat > "$DIST/_headers" <<'EOF'
   Cache-Control: public, max-age=604800
 
 /shots/*
+  Cache-Control: public, max-age=604800
+
+/demo/*
   Cache-Control: public, max-age=604800
 
 /privacy-policy.md
