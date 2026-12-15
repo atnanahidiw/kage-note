@@ -8,9 +8,8 @@ Thumbs.db
 *.xpi
 web-ext-artifacts/
 
-# Zips, except the release zips served from the repo
+# Zips. build/kage-note.zip is built locally for store uploads; the public download is the GitHub release.
 *.zip
-!build/kage-note.zip
 !webstore/kagenote.zip
 
 # Node tooling (Playwright capture scripts)

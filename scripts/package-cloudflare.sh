@@ -16,12 +16,6 @@ DIST="$HERE/dist"
 rm -rf "$DIST" "$HERE/kagenote-site.zip"
 mkdir -p "$DIST"
 cp "$HERE/index.html" "$HERE/privacy-policy.md" "$DIST/"
-# Show the newest release version beside the download link, taken from the latest v<version> tag.
-VERSION="$(git -C "$(dirname "$SCRIPTS")" describe --tags --abbrev=0 --match 'v*' 2>/dev/null | sed 's/^v//' || true)"
-if [ -n "$VERSION" ]; then
-  sed -i.bak "s|<span data-version></span>|<span data-version> (version $VERSION)</span>|" "$DIST/index.html"
-  rm "$DIST/index.html.bak"
-fi
 cp -R "$HERE/preview" "$HERE/privacy_policy" "$HERE/src" "$HERE/shots" "$HERE/demo" "$DIST/"
 
 # Cloudflare Pages response headers.
