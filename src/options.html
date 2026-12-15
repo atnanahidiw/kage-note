@@ -17,9 +17,10 @@
 
     <section class="settings-card" aria-labelledby="folder-title">
       <h2 id="folder-title">Notes folder</h2>
-      <p>Choose the folder where KageNote saves your notes as <code>.md</code> files, with their revision history. When asked, choose <strong>Allow on every visit</strong>.</p>
+      <p>Choose the folder where KageNote saves your notes as <code>.md</code> files, with their revision history. When asked, choose <strong>Allow on every visit</strong> if offered, otherwise <strong>Allow</strong>.</p>
       <p class="hint"><strong>Use notes on other devices:</strong> choose a folder inside iCloud Drive, OneDrive or Dropbox, and set it to always stay downloaded (<em>Keep Downloaded</em>, <em>Always keep on this device</em> or <em>Make available offline</em>). Read them anywhere at <a href="https://kagenote.pages.dev/preview/" target="_blank" rel="noopener">kagenote.pages.dev/preview</a>.</p>
-      <p class="hint"><strong>Lost access?</strong> Click <strong>Reconnect folder</strong>. If your browser only grants access while Options is open, keep this page open while editing.</p>
+      <p class="hint"><strong>Lost access?</strong> Click <strong>Reconnect folder</strong>. The first time, your browser offers only <strong>Allow</strong>, and access ends when you close this page. Reopen Options and click <strong>Reconnect folder</strong> again to get <strong>Allow on every visit</strong>, which keeps access without this page open.</p>
+      <p class="hint"><strong>Asked again after every restart?</strong> Your browser is clearing site permissions when it closes. In Edge, open <code>edge://settings/privacy/clearBrowsingData/clearOnClose</code> and turn off <strong>Site permissions</strong>.</p>
       <div class="button-row">
         <button id="choose" type="button">Choose folder</button>
         <button id="reconnect" type="button" disabled>Reconnect folder</button>

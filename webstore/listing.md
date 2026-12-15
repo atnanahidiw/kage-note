@@ -19,7 +19,7 @@ Keep the listing text free of browser and store brand names. Edge rejects listin
 
 ## Package
 
-Upload `build/kage-note.zip` to every store. `scripts/build-release.sh` builds it and bumps the version. Commit the zip so the website and README download link (`https://github.com/atnanahidiw/kage-note/raw/main/build/kage-note.zip`) serve the current build. (`webstore/kagenote.zip` is an older build.)
+Upload `build/kage-note.zip` to every store. `scripts/build-release.sh` builds it and bumps the version. `manifest.json` in the repo keeps the placeholder version `1.1YYYY.2MMDD.3HHMM`; do not commit the stamped one. To publish the public download, push the `v<version>` tag the script prints: `.github/workflows/release.yml` stamps that version into the manifest, builds the same zip and attaches it to a GitHub release, which the website and README link to (`https://github.com/atnanahidiw/kage-note/releases/latest/download/kage-note.zip`). (`webstore/kagenote.zip` is an older build.)
 
 - The manifest is at the archive root, with no `update_url` and no remote code.
 - `src/icons/ico.png` (unused 2.6 MB source artwork) is excluded.

@@ -10,13 +10,17 @@ KageNote is a browser extension for quick Markdown notes. It runs in Chromium-ba
 
 ## Install and use
 
-1. Unzip `kage-note.zip` to a folder you will keep (or clone this repository). Open your browser's extensions page (for example `chrome://extensions`, `brave://extensions` or `edge://extensions`), enable **Developer mode**, and select **Load unpacked**. Choose the unzipped folder.
+1. Download [`kage-note.zip`](https://github.com/atnanahidiw/kage-note/releases/latest/download/kage-note.zip) and unzip it to a folder you will keep (or clone this repository). Earlier versions are on the [releases page](https://github.com/atnanahidiw/kage-note/releases). Open your browser's extensions page (for example `chrome://extensions`, `brave://extensions` or `edge://extensions`), enable **Developer mode**, and select **Load unpacked**. Choose the unzipped folder.
 2. Open KageNote’s Options and choose a folder, for example a new folder named KageNote. If the browser later asks you to grant permission again, use **Reconnect folder**.
 3. Open a supported webpage. Hover over the center of the top edge, press **⌘+/** on macOS or **Ctrl+/** elsewhere, or click the toolbar button. The panel auto-hides after the pointer leaves and the note no longer has focus. Use the same shortcut while the note is focused to hide the panel. On restricted pages, the toolbar or browser command opens a standalone editor.
 4. Use the arrows to switch between five workspaces. Click the current title to rename it. Notes autosave as you type. Use the eye icon for Markdown preview and the menu icon for History and Options. The menu shows iCloud conflicts when the current workspace has numbered copies. Restore a backup from Options into an empty folder. This activates the restored folder and applies its settings.
 5. For private windows or local files, enable **Allow in incognito** or **Allow access to file URLs** in extension details. Incognito notes persist in the same selected folder as regular notes.
 
-When updating an unpacked extension, keep using the same installed extension and folder rather than removing and reinstalling it. KageNote remembers the selected notes folder, but the browser controls its permission. If access is lost, choose **Reconnect folder** in Options; if the browser offers **Allow on every visit**, select it to retain access between sessions.
+When updating an unpacked extension, keep using the same installed extension and folder rather than removing and reinstalling it. KageNote remembers the selected notes folder, but the browser controls its permission. If access is lost, choose **Reconnect folder** in Options and choose **Allow on every visit**, so access lasts without Options open. With only **Allow**, access ends when you close Options. If you deny or dismiss the **Allow on every visit** prompt more than three times, Chrome stops offering it.
+
+The first prompt for a folder has only **Allow**. To get **Allow on every visit**, choose **Allow**, close Options, reopen it and click **Reconnect folder** again.
+
+If the browser asks again after every restart, it is clearing site permissions when it closes, which erases the saved folder access and the **Allow on every visit** choice. In Microsoft Edge, open `edge://settings/privacy/clearBrowsingData/clearOnClose` in that profile and turn off **Site permissions**.
 
 The panel is two-thirds of the viewport height. Options controls its position, width, hover zones, timings, shortcuts, opening view and workspace, theme, and history interval and retention. Press **⌘+'** on macOS or **Ctrl+'** elsewhere to toggle edge detection. Open **Options → Pointer triggers → Edge detection** to see or change its current state. Settings save automatically and apply to open tabs. Options shows the address of your browser's extension shortcuts page, where you can set the browser command.
 
@@ -28,7 +32,7 @@ Use the arrows in the editor gutter to fold or unfold Markdown heading sections.
 
 If the folder picker is unavailable, open `brave://flags/#file-system-access-api` in Brave, set **File System Access API** to **Enabled**, and relaunch. Return to KageNote Options and choose the notes folder. If your Brave build does not offer the flag, use another Chromium-based desktop browser for folder-backed notes. See [Brave’s test plan](https://github.com/brave/brave-browser/issues/18979).
 
-If folder access ends when you close Options, reopen Options and use **Reconnect folder** on the remembered folder. Choose **Allow on every visit** if your browser offers it. When Brave offers only temporary access, leave Options open while you edit or use a browser profile that offers persistent access. With iCloud Drive, use **Keep Downloaded** in Finder or **Always keep on this device** in Windows File Explorer if the folder or files are available only online.
+If folder access ends after a browser restart, reopen Options and use **Reconnect folder** on the remembered folder. Choose **Allow on every visit** if your browser offers it. With iCloud Drive, use **Keep Downloaded** in Finder or **Always keep on this device** in Windows File Explorer if the folder or files are available only online.
 
 By default, autosaves within five minutes share one history checkpoint. Change the interval under **Options → Revision history** using the hours and minutes fields. Set both to 0 to keep each save in history.
 

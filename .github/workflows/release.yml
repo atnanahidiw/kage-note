@@ -1,0 +1,45 @@
+# Publishes a GitHub release when a version tag is pushed, with kage-note.zip attached.
+# The website and README link to the newest one:
+#   https://github.com/atnanahidiw/kage-note/releases/latest/download/kage-note.zip
+# manifest.json in the repo keeps the placeholder version 1.1YYYY.2MMDD.3HHMM; the tag supplies the
+# real one. To release: run scripts/build-release.sh, then run the tag command it prints.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Stamp the version from the tag
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          # Extension versions are one to four numbers from 0 to 65535, separated by dots.
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]{1,5}(\.[0-9]{1,5}){0,3}$'; then
+            echo "Tag $GITHUB_REF_NAME is not a valid extension version" >&2
+            exit 1
+          fi
+          for part in ${version//./ }; do
+            if [ "$((10#$part))" -gt 65535 ]; then
+              echo "Tag $GITHUB_REF_NAME has a number above 65535" >&2
+              exit 1
+            fi
+          done
+          jq --arg version "$version" '.version = $version' manifest.json > manifest.tmp
+          mv manifest.tmp manifest.json
+
+      # Keep in sync with the zip contents in scripts/build-release.sh.
+      - name: Build the zip
+        run: zip -qr kage-note.zip src manifest.json README.md -x '*.DS_Store' 'src/icons/ico.png'
+
+      - name: Publish the release
+        run: gh release create "$GITHUB_REF_NAME" kage-note.zip --title "KageNote ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}

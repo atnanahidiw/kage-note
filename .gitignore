@@ -1,0 +1,30 @@
+# OS files
+.DS_Store
+Thumbs.db
+
+# Packed extensions and signing keys (never commit a .pem)
+*.crx
+*.pem
+*.xpi
+web-ext-artifacts/
+
+# Zips, except the release zips served from the repo
+*.zip
+!build/kage-note.zip
+!webstore/kagenote.zip
+
+# Node tooling (Playwright capture scripts)
+node_modules/
+npm-debug.log*
+
+# Build output
+dist/
+
+# Local environment and logs
+.env
+.env.*
+*.log
+
+# Editors
+.vscode/
+.idea/
